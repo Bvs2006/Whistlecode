@@ -34,37 +34,44 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ onLaunch }) => {
               <div className="wc-nav-logo-squircle" aria-hidden="true">
                 <WhistleLogo size={18} />
               </div>
-              <span className="wc-nav-brand-text">whistlecode</span>
+              <span className="wc-nav-brand-text">WhistleCode</span>
             </a>
 
             <nav className="wc-nav-menu-desktop" aria-label="Main Navigation">
-              <a
-                href="#features"
-                className="wc-nav-link-item"
-                onClick={(e) => handleNavClick(e, "#features")}
-              >
-                Pricing
-              </a>
               <a
                 href="#how-it-works"
                 className="wc-nav-link-item"
                 onClick={(e) => handleNavClick(e, "#how-it-works")}
               >
-                Enterprise
+                How It Works
               </a>
               <a
                 href="#ask-ai"
                 className="wc-nav-link-item"
                 onClick={(e) => handleNavClick(e, "#ask-ai")}
               >
-                Product
+                Ask AI
+              </a>
+              <a
+                href="#workflow-builder"
+                className="wc-nav-link-item"
+                onClick={(e) => handleNavClick(e, "#workflow-builder")}
+              >
+                Workflow Builder
+              </a>
+              <a
+                href="#features"
+                className="wc-nav-link-item"
+                onClick={(e) => handleNavClick(e, "#features")}
+              >
+                Connectors
               </a>
               <a
                 href="#faq"
                 className="wc-nav-link-item"
                 onClick={(e) => handleNavClick(e, "#faq")}
               >
-                Docs
+                FAQ
               </a>
             </nav>
           </div>
@@ -76,18 +83,18 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ onLaunch }) => {
               className="wc-nav-signin-text"
               onClick={() => onLaunch()}
             >
-              Sign in
+              Sign In
             </button>
 
             <button
               type="button"
-              className="wc-nav-download-btn"
+              className="wc-nav-action-btn"
               onClick={() => onLaunch()}
             >
+              <span>Get Started</span>
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="13" height="13" aria-hidden="true">
-                <path d="M8 2v9M4 8l4 4 4-4M2 14h12" />
+                <path d="M3 8h10M9 4l4 4-4 4" />
               </svg>
-              <span>Download</span>
             </button>
 
             {/* Mobile Toggle */}
@@ -112,21 +119,24 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ onLaunch }) => {
       {/* Mobile Dropdown */}
       {mobileOpen && (
         <div className="wc-nav-mobile-dropdown">
-          <a href="#features" className="wc-mobile-link" onClick={(e) => handleNavClick(e, "#features")}>
-            Pricing
-          </a>
           <a href="#how-it-works" className="wc-mobile-link" onClick={(e) => handleNavClick(e, "#how-it-works")}>
-            Enterprise
+            How It Works
           </a>
           <a href="#ask-ai" className="wc-mobile-link" onClick={(e) => handleNavClick(e, "#ask-ai")}>
-            Product
+            Ask AI
+          </a>
+          <a href="#workflow-builder" className="wc-mobile-link" onClick={(e) => handleNavClick(e, "#workflow-builder")}>
+            Workflow Builder
+          </a>
+          <a href="#features" className="wc-mobile-link" onClick={(e) => handleNavClick(e, "#features")}>
+            Connectors
           </a>
           <a href="#faq" className="wc-mobile-link" onClick={(e) => handleNavClick(e, "#faq")}>
-            Docs
+            FAQ
           </a>
-          <div style={{ marginTop: "12px", display: "flex", gap: "10px" }}>
-            <button type="button" className="wc-nav-download-btn" style={{ width: "100%" }} onClick={() => onLaunch()}>
-              Download App
+          <div style={{ marginTop: "12px" }}>
+            <button type="button" className="wc-nav-action-btn" style={{ width: "100%", justifyContent: "center" }} onClick={() => onLaunch()}>
+              Get Started Free
             </button>
           </div>
         </div>

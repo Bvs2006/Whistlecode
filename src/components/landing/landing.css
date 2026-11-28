@@ -272,7 +272,7 @@
   opacity: 0.75;
 }
 
-.wc-nav-download-btn {
+.wc-nav-action-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -288,7 +288,7 @@
   transition: all 0.15s ease;
 }
 
-.wc-nav-download-btn:hover {
+.wc-nav-action-btn:hover {
   background-color: #2E2E2A;
   border-color: #2E2E2A;
 }
