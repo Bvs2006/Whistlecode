@@ -72,6 +72,15 @@ actions:
     decision: "REQUIRE_CONFIRMATION"
     deny_if_field_sensitivity: []
 
+  tool_call:
+    risk: "medium"
+    decision: "ALLOW"
+    deny_if_field_sensitivity:
+      - "password"
+      - "secret"
+      - "token"
+      - "api_key"
+
 limits:
   max_actions_per_run: 200
   max_run_seconds: 600

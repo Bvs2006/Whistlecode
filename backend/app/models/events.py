@@ -13,6 +13,7 @@ class EventType(str, Enum):
     CHECK = "check"
     UNCHECK = "uncheck"
     NAVIGATE = "navigate"
+    SCROLL = "scroll"
     WAIT = "wait"
     SUBMIT = "submit"
     KEYPRESS = "keypress"

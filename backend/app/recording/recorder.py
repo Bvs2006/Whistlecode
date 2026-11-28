@@ -77,7 +77,10 @@ class BrowserRecorder:
             self.playwright = await async_playwright().start()
 
         # Dedicated, disposable context - no user profile (REC-8)
-        self.browser = await self.playwright.chromium.launch(headless=False)
+        self.browser = await self.playwright.chromium.launch(
+            headless=False,
+            args=["--new-window", "--window-position=80,60", "--window-size=1240,800"],
+        )
         self.context = await self.browser.new_context(
             viewport={"width": 1280, "height": 800},
             ignore_https_errors=True
@@ -94,8 +97,37 @@ class BrowserRecorder:
             + self._listener_script
         )
 
-        # Navigate to target
-        await self.page.goto(target_url)
+        # Navigate to target immediately on domcontentloaded and bring browser window to front
+        await self.page.goto(target_url, wait_until="domcontentloaded", timeout=20000)
+        try:
+            await self.page.bring_to_front()
+        except Exception:
+            pass
+        self._bring_os_window_to_front()
+        # Schedule another foreground check shortly after DOM settles to guarantee visibility
+        asyncio.create_task(self._delayed_foreground())
+
+        # Capture subsequent page transitions automatically
+        def _on_frame_navigated(frame):
+            if frame == self.page.main_frame and self.current_session and self.current_session.status == "active" and not self.is_paused:
+                new_url = frame.url
+                if new_url and new_url != "about:blank":
+                    last_nav = next((e for e in reversed(self.current_session.events) if e.type == EventType.NAVIGATE), None)
+                    if not last_nav or last_nav.url != new_url:
+                        nav_event = RecordedEvent(
+                            id=f"evt_{uuid.uuid4().hex[:8]}",
+                            recording_id=self.current_session.id,
+                            timestamp=datetime.datetime.now().timestamp(),
+                            type=EventType.NAVIGATE,
+                            url=new_url,
+                            value=new_url,
+                            is_masked=False,
+                            active_window="Browser",
+                            metadata={"transition": True},
+                        )
+                        self._save_event(nav_event)
+
+        self.page.on("framenavigated", _on_frame_navigated)
 
         # Capture initial screenshot
         initial_ss = None
@@ -197,15 +229,106 @@ class BrowserRecorder:
         conn.commit()
         conn.close()
 
+    async def _delayed_foreground(self) -> None:
+        """Briefly waits for the Windows desktop to register the page title, then forces foreground."""
+        await asyncio.sleep(0.8)
+        self._bring_os_window_to_front()
+
+    def _bring_os_window_to_front(self) -> bool:
+        """Unhides, restores, maximizes, and brings the Playwright Chromium window to foreground on Windows."""
+        try:
+            import sys
+            if sys.platform != "win32":
+                return False
+            import ctypes
+            import win32con
+            import win32gui
+
+            matches: List[int] = []
+
+            def _cb(hwnd, _):
+                if not win32gui.IsWindowVisible(hwnd):
+                    return
+                cls = win32gui.GetClassName(hwnd) or ""
+                title = win32gui.GetWindowText(hwnd) or ""
+                if cls == "Chrome_WidgetWin_1":
+                    lower_t = title.lower()
+                    if "google chrome for testing" in lower_t or "chromium" in lower_t:
+                        matches.append(hwnd)
+
+            win32gui.EnumWindows(_cb, None)
+            if not matches:
+                return False
+
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
+
+            for hwnd in matches:
+                # 1. Allow foreground
+                try:
+                    user32.AllowSetForegroundWindow(-1)
+                except Exception:
+                    pass
+
+                # 2. Attach thread input to bypass Windows foreground lock
+                try:
+                    cur_thread = kernel32.GetCurrentThreadId()
+                    fore_hwnd = user32.GetForegroundWindow()
+                    fore_thread = user32.GetWindowThreadProcessId(fore_hwnd, None)
+                    target_thread = user32.GetWindowThreadProcessId(hwnd, None)
+
+                    if cur_thread != target_thread:
+                        user32.AttachThreadInput(cur_thread, target_thread, True)
+                    if fore_thread != 0 and cur_thread != fore_thread:
+                        user32.AttachThreadInput(cur_thread, fore_thread, True)
+
+                    # 3. Restore and bring to front
+                    user32.ShowWindow(hwnd, win32con.SW_RESTORE)
+                    user32.ShowWindow(hwnd, win32con.SW_SHOWMAXIMIZED)
+                    user32.BringWindowToTop(hwnd)
+                    user32.SetForegroundWindow(hwnd)
+                    user32.SwitchToThisWindow(hwnd, True)
+
+                    # 4. Detach thread input
+                    if cur_thread != target_thread:
+                        user32.AttachThreadInput(cur_thread, target_thread, False)
+                    if fore_thread != 0 and cur_thread != fore_thread:
+                        user32.AttachThreadInput(cur_thread, fore_thread, False)
+                except Exception:
+                    # Fallback to direct ShowWindow and SetWindowPos
+                    win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+                    win32gui.ShowWindow(hwnd, win32con.SW_SHOWMAXIMIZED)
+                    win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, 0, 0, 0, 0, win32con.SWP_NOMOVE | win32con.SWP_NOSIZE)
+                    win32gui.SetWindowPos(hwnd, win32con.HWND_NOTOPMOST, 0, 0, 0, 0, win32con.SWP_NOMOVE | win32con.SWP_NOSIZE)
+                    try:
+                        win32gui.SetForegroundWindow(hwnd)
+                    except Exception:
+                        pass
+            return True
+        except Exception:
+            return False
+
     def pause_session(self):
         self.is_paused = True
         if self.current_session:
             self.current_session.status = "paused"
+            conn = get_db_connection()
+            try:
+                conn.execute("UPDATE recordings SET status = 'paused' WHERE id = ?", (self.current_session.id,))
+                conn.commit()
+            finally:
+                conn.close()
 
     def resume_session(self):
         self.is_paused = False
         if self.current_session:
             self.current_session.status = "active"
+            conn = get_db_connection()
+            try:
+                conn.execute("UPDATE recordings SET status = 'active' WHERE id = ?", (self.current_session.id,))
+                conn.commit()
+            finally:
+                conn.close()
 
     async def stop_session(self) -> Optional[RecordingSession]:
         if not self.current_session:

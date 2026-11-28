@@ -252,12 +252,75 @@ INITIAL_INTEGRATIONS = [
         "required_permissions": ["ai_generate"],
         "has_credentials": False,
         "config_schema": {"api_key": "secret", "model": "string"}
+    },
+    {
+        "id": "integ_trello",
+        "name": "Trello",
+        "description": "Create and update cards, organize boards, and move tasks across lists.",
+        "category": "productivity",
+        "status": IntegrationStatus.DISCONNECTED,
+        "icon": "Folder",
+        "is_mcp": False,
+        "endpoint_or_server": "https://api.trello.com",
+        "available_tools": [
+            {"name": "create_card", "description": "Create a new Trello card in a list", "required_permissions": ["trello_write"]},
+            {"name": "update_card", "description": "Update card name, description, or due date", "required_permissions": ["trello_write"]},
+            {"name": "get_boards", "description": "Retrieve user's accessible boards", "required_permissions": ["trello_read"]},
+            {"name": "get_lists", "description": "Retrieve lists on a target board", "required_permissions": ["trello_read"]},
+            {"name": "move_card", "description": "Move a card to another list or position", "required_permissions": ["trello_write"]}
+        ],
+        "required_permissions": ["trello_read", "trello_write"],
+        "has_credentials": False,
+        "config_schema": {"provider_config_key": "trello"}
+    },
+    {
+        "id": "integ_google_sheets",
+        "name": "Google Sheets",
+        "description": "Read spreadsheet ranges, append rows, update cell values, and create sheets.",
+        "category": "google_workspace",
+        "status": IntegrationStatus.DISCONNECTED,
+        "icon": "HardDrive",
+        "is_mcp": False,
+        "endpoint_or_server": "https://sheets.googleapis.com",
+        "available_tools": [
+            {"name": "read_data", "description": "Read row values from a spreadsheet range", "required_permissions": ["read_sheets"]},
+            {"name": "append_row", "description": "Append row data to a spreadsheet", "required_permissions": ["write_sheets"]},
+            {"name": "update_cells", "description": "Update cell values in specified range", "required_permissions": ["write_sheets"]},
+            {"name": "create_sheet", "description": "Create a new Google spreadsheet", "required_permissions": ["write_sheets"]}
+        ],
+        "required_permissions": ["read_sheets", "write_sheets"],
+        "has_credentials": False,
+        "config_schema": {"provider_config_key": "google-sheet"}
+    },
+    {
+        "id": "integ_discord",
+        "name": "Discord",
+        "description": "Send channel messages and retrieve server and channel information.",
+        "category": "communication",
+        "status": IntegrationStatus.DISCONNECTED,
+        "icon": "Mail",
+        "is_mcp": False,
+        "endpoint_or_server": "https://discord.com/api",
+        "available_tools": [
+            {"name": "send_message", "description": "Send a message to a Discord channel", "required_permissions": ["discord_write"]},
+            {"name": "get_channel_info", "description": "Get Discord channel details and topics", "required_permissions": ["discord_read"]},
+            {"name": "get_server_info", "description": "Get Discord guild/server details and role counts", "required_permissions": ["discord_read"]}
+        ],
+        "required_permissions": ["discord_read", "discord_write"],
+        "has_credentials": False,
+        "config_schema": {"provider_config_key": "discord"}
     }
 ]
 
+NANGO_PROVIDER_MAP: dict[str, str] = {
+    "integ_trello": "trello",
+    "integ_google_sheets": "google-sheet",
+    "integ_gmail": "google-mail",
+    "integ_discord": "discord",
+}
 
 SECRET_INTEGRATIONS = {"integ_gemini", "integ_groq", "integ_grok", "integ_openrouter", "integ_github", "integ_slack"}
-EXTERNAL_UNREADY = {"integ_gmail", "integ_gdrive", "integ_gcalendar", "integ_mcp_servers"}
+EXTERNAL_UNREADY = {"integ_gdrive", "integ_gcalendar", "integ_mcp_servers"}
 OAUTH_INTEGRATIONS = {
     "integ_gmail": {
         "authorize": "https://accounts.google.com/o/oauth2/v2/auth",
@@ -439,6 +502,9 @@ class IntegrationHubService:
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         cursor.execute("SELECT id FROM integrations")
         existing = {row["id"] for row in cursor.fetchall()}
+        valid_ids = {item["id"] for item in INITIAL_INTEGRATIONS}
+        for obs_id in existing - valid_ids:
+            cursor.execute("DELETE FROM integrations WHERE id = ?", (obs_id,))
         for item in INITIAL_INTEGRATIONS:
             if item["id"] not in existing:
                 cls._insert_catalog_item(cursor, item, now)
@@ -460,6 +526,14 @@ class IntegrationHubService:
                 SET status = 'disconnected', has_credentials = 0, updated_at = ?
                 WHERE id = ? AND (status = 'connected' OR has_credentials = 1)
             """, (now, integration_id))
+        from app.integrations.nango.client import NangoClient
+        if not NangoClient().is_configured():
+            for integration_id in NANGO_PROVIDER_MAP:
+                cursor.execute("""
+                    UPDATE integrations
+                    SET status = 'disconnected', has_credentials = 0, updated_at = ?
+                    WHERE id = ? AND status = 'connected'
+                """, (now, integration_id))
         cursor.execute("""
             UPDATE integrations
             SET has_credentials = 0, updated_at = ?
@@ -473,6 +547,33 @@ class IntegrationHubService:
             """, (now,))
         conn.commit()
         conn.close()
+
+    @classmethod
+    async def sync_live_nango_connections(cls, user_id: str = "default_user") -> None:
+        """Dynamically syncs the status of all Nango integrations from the live Nango API."""
+        from app.integrations.nango.client import NangoClient
+        client = NangoClient()
+        if not client.is_configured():
+            return
+        try:
+            conns = await client.list_connections()
+            connected_providers = {
+                c.provider_config_key for c in conns 
+                if getattr(c, "status", None) == "connected" and getattr(c, "connection_id", None) == user_id
+            }
+            conn = get_db()
+            cursor = conn.cursor()
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            for integ_id, provider_key in NANGO_PROVIDER_MAP.items():
+                target_status = IntegrationStatus.CONNECTED if provider_key in connected_providers else IntegrationStatus.DISCONNECTED
+                cursor.execute(
+                    "UPDATE integrations SET status = ?, updated_at = ? WHERE id = ?",
+                    (target_status.value, now, integ_id)
+                )
+            conn.commit()
+            conn.close()
+        except Exception as exc:
+            logger.warning(f"Failed to sync live Nango connections: {exc}")
 
     @classmethod
     def _annotate(cls, integration: IntegrationDefinition) -> IntegrationDefinition:
@@ -600,3 +701,39 @@ class IntegrationHubService:
             "tools_count": len(integ.available_tools),
             "tested_at": now,
         }
+
+    @classmethod
+    async def create_nango_session(cls, integ_id: str, user_id: str = "default_user"):
+        from app.integrations.nango.client import NangoClient, NangoError
+        if integ_id not in NANGO_PROVIDER_MAP:
+            raise IntegrationConfigError(f"Integration '{integ_id}' is not managed via Nango.", 400)
+        client = NangoClient()
+        if not client.is_configured():
+            raise IntegrationConfigError(
+                "Nango Integration Hub is not configured. Please set NANGO_SECRET_KEY in server environment or vault.",
+                503
+            )
+        provider_config_key = NANGO_PROVIDER_MAP[integ_id]
+        try:
+            return await client.create_connect_session(
+                connection_id=user_id,
+                provider_config_key=provider_config_key,
+                user_id=user_id,
+            )
+        except NangoError as exc:
+            raise IntegrationConfigError(f"Failed to create Nango Connect session: {exc.message}", exc.status_code) from exc
+
+    @classmethod
+    async def disconnect_nango(cls, integ_id: str, user_id: str = "default_user") -> bool:
+        from app.integrations.nango.client import NangoClient
+        if integ_id not in NANGO_PROVIDER_MAP:
+            return False
+        client = NangoClient()
+        provider_config_key = NANGO_PROVIDER_MAP[integ_id]
+        if client.is_configured():
+            try:
+                await client.delete_connection(connection_id=user_id, provider_config_key=provider_config_key)
+            except Exception:
+                pass
+        cls._set_status(integ_id, IntegrationStatus.DISCONNECTED, has_credentials=False)
+        return True

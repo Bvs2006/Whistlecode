@@ -72,6 +72,46 @@ export const api = {
       if (done) break;
     }
   },
+  streamAskAi: async (
+    payload: { message: string; history: Array<{ role: "user" | "assistant"; content: string }>; active_workflow?: any; attachments?: Array<{ name: string; content: string }>; provider?: string },
+    signal: AbortSignal,
+    onEvent: (event: any) => void,
+  ) => {
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}/api/ask-ai/stream`, {
+        method: "POST",
+        signal,
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify(payload),
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      throw new Error("WhistleCode could not connect. Please try again.");
+    }
+    if (!res.ok || !res.body) {
+      const err = await res.json().catch(() => ({ detail: "WhistleCode could not answer right now." }));
+      throw new Error(typeof err.detail === "string" ? err.detail : "WhistleCode could not answer right now.");
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() || "";
+      for (const frame of frames) {
+        const data = frame.split("\n").find((line) => line.startsWith("data: "))?.slice(6);
+        if (!data || data === "[DONE]") continue;
+        let event: any;
+        try { event = JSON.parse(data); } catch { continue; }
+        if (event.type === "error" || event.error) throw new Error(event.message || event.error);
+        onEvent(event);
+      }
+      if (done) break;
+    }
+  },
   // Recordings & Desktop Observer
   startRecording: (target_url: string, task_description: string, capture_screenshots: boolean = true, capture_clicks = true, capture_keyboard = true) =>
     fetchJson("/api/recordings/start", {
@@ -80,6 +120,14 @@ export const api = {
     }),
   pauseRecording: () => fetchJson("/api/recordings/pause", { method: "POST" }),
   resumeRecording: () => fetchJson("/api/recordings/resume", { method: "POST" }),
+  focusRecording: () => fetchJson("/api/recordings/focus", { method: "POST" }),
+  listDesktopWindows: () => fetchJson("/api/desktop/windows"),
+  startDesktopRecording: (app_name: string, task_description: string) =>
+    fetchJson("/api/desktop/start", { method: "POST", body: JSON.stringify({ app_name, task_description }) }),
+  getCurrentDesktopRecording: () => fetchJson("/api/desktop/current"),
+  pauseDesktopRecording: () => fetchJson("/api/desktop/pause", { method: "POST" }),
+  resumeDesktopRecording: () => fetchJson("/api/desktop/resume", { method: "POST" }),
+  stopDesktopRecording: () => fetchJson("/api/desktop/stop", { method: "POST" }),
   getCurrentRecording: () => fetchJson("/api/recordings/current"),
   stopRecording: () => fetchJson("/api/recordings/stop", { method: "POST" }),
   getDesktopActiveWindow: () => fetchJson("/api/desktop/active_window"),
@@ -128,6 +176,10 @@ export const api = {
     fetchJson("/api/workflows/save", {
       method: "POST",
       body: JSON.stringify(workflow),
+    }),
+  deleteWorkflow: (workflowId: string) =>
+    fetchJson(`/api/workflows/${encodeURIComponent(workflowId)}`, {
+      method: "DELETE",
     }),
 
   // Preview & Risk Evaluation

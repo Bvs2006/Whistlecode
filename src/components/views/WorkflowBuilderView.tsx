@@ -2,6 +2,18 @@ import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../../api/client";
 import { WorkflowGraph } from "../editor/WorkflowGraph";
 import type { AppSection, WorkflowDefinition } from "../../types";
+import {
+  Save,
+  ShieldCheck,
+  Search,
+  Copy,
+  FolderOpen,
+  RefreshCw,
+  AlertTriangle,
+  GitBranch,
+  ArrowRight,
+  X,
+} from "lucide-react";
 
 type Props = {
   workflow: WorkflowDefinition;
@@ -20,6 +32,10 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraft(workflow);
+  }, [workflow]);
 
   useEffect(() => { void loadSaved(); }, []);
 
@@ -53,10 +69,14 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
       const persisted = saved.find((item) => item.workflow_id === draft.workflow_id);
       const needsNewVersion = Boolean(persisted && (dirty || !draft.content_hash || persisted.content_hash !== draft.content_hash));
       const alreadyProposedNextVersion = Boolean(persisted && draft.version === persisted.version + 1 && draft.parent_version === persisted.version);
-      const candidate = { ...draft, title: draft.title.trim(), intent: draft.intent.trim(),
+      const candidate = {
+        ...draft,
+        title: draft.title.trim(),
+        intent: draft.intent.trim(),
         version: needsNewVersion && !alreadyProposedNextVersion ? draft.version + 1 : draft.version,
         parent_version: needsNewVersion && !alreadyProposedNextVersion ? draft.version : draft.parent_version,
-        change_summary: needsNewVersion ? draft.change_summary || "User reviewed workflow edits" : draft.change_summary };
+        change_summary: needsNewVersion ? draft.change_summary || "User reviewed workflow edits" : draft.change_summary,
+      };
       const response = await api.saveWorkflow(candidate);
       const stored = response.workflow as WorkflowDefinition;
       setDraft(stored); setDirty(false); setNotice(`Saved version ${stored.version}.`);
@@ -72,9 +92,15 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
   };
 
   const duplicateWorkflow = (source: WorkflowDefinition) => {
-    const duplicate = { ...source, workflow_id: `wf_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`,
-      title: `Copy of ${source.title}`, version: 1, content_hash: "", parent_version: undefined,
-      change_summary: "Copied from a saved workflow" };
+    const duplicate = {
+      ...source,
+      workflow_id: `wf_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`,
+      title: `Copy of ${source.title}`,
+      version: 1,
+      content_hash: "",
+      parent_version: undefined,
+      change_summary: "Copied from a saved workflow",
+    };
     setDraft(duplicate); setDirty(true); setTab("editor"); setNotice("Copy created as an unsaved draft.");
   };
 
@@ -84,54 +110,554 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
     onNavigateToPreview();
   };
 
+  const canSave = !saving && !loading && draft.steps.some((step) => step.enabled);
+
   return (
-    <section className="workflow-workspace">
-      <header className="workflow-workspace-header">
-        <div><span className="home-eyebrow">WORKFLOW STUDIO</span><h1>{tab === "editor" ? (draft.title || "Untitled workflow") : "Saved workflows"}</h1>
-          <p>{tab === "editor" ? "Edit the plan and choose which websites it may visit." : "Your saved workflows and previous versions."}</p></div>
-        <div className="workflow-studio-actions">
-          <span className={`workflow-save-state ${dirty ? "unsaved" : "saved"}`}>{dirty ? "Unsaved changes" : notice || `Version ${draft.version}`}</span>
-          {tab === "editor" && <button type="button" className="home-button home-button-primary" onClick={() => void handleSave()} disabled={saving || loading || !draft.steps.some((step) => step.enabled)}>{saving ? "Saving…" : loading ? "Loading library…" : "Save version"}</button>}
+    <section
+      style={{
+        backgroundColor: "#101312",
+        color: "#F4F6F2",
+        minHeight: "100%",
+        padding: "28px 32px 56px",
+        maxWidth: 1200,
+        margin: "0 auto",
+        width: "100%",
+        boxSizing: "border-box",
+      }}
+    >
+      {/* Header */}
+      <header
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 16,
+          flexWrap: "wrap",
+          marginBottom: 20,
+        }}
+      >
+        <div>
+          <span
+            style={{
+              display: "inline-block",
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: "0.8px",
+              color: "#C5F467",
+              textTransform: "uppercase",
+              marginBottom: 6,
+            }}
+          >
+            WORKFLOW STUDIO
+          </span>
+          <h1
+            style={{
+              margin: 0,
+              fontSize: 26,
+              fontWeight: 700,
+              color: "#F4F6F2",
+              letterSpacing: "-0.5px",
+              lineHeight: 1.2,
+            }}
+          >
+            {tab === "editor" ? (draft.title || "Untitled workflow") : "Saved workflows"}
+          </h1>
+          <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "#929C95" }}>
+            {tab === "editor"
+              ? "Edit the plan and choose which websites it may visit."
+              : "Your saved workflows and previous versions."}
+          </p>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              padding: "5px 10px",
+              borderRadius: 16,
+              backgroundColor: dirty ? "rgba(251, 191, 36, 0.12)" : "#191F1C",
+              border: `1px solid ${dirty ? "rgba(251, 191, 36, 0.4)" : "#303A34"}`,
+              color: dirty ? "#FBBF24" : "#929C95",
+            }}
+          >
+            {dirty ? "Unsaved changes" : notice || `Version ${draft.version}`}
+          </span>
+
+          {tab === "editor" && (
+            <button
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={!canSave}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 7,
+                padding: "9px 18px",
+                borderRadius: 8,
+                backgroundColor: canSave ? "#C5F467" : "#212925",
+                color: canSave ? "#101312" : "#66726A",
+                border: "none",
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: canSave ? "pointer" : "not-allowed",
+                transition: "background-color 0.15s ease",
+              }}
+            >
+              <Save size={14} />
+              <span>{saving ? "Saving…" : loading ? "Loading…" : "Save version"}</span>
+            </button>
+          )}
         </div>
       </header>
-      <nav className="workflow-studio-tabs" aria-label="Workflow studio">
-        <button type="button" className={tab === "editor" ? "selected" : ""} onClick={() => setTab("editor")}>Plan editor</button>
-        <button type="button" className={tab === "library" ? "selected" : ""} onClick={() => setTab("library")}>Saved workflows <span>{saved.length}</span></button>
+
+      {/* Tabs */}
+      <nav
+        aria-label="Workflow studio"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          borderBottom: "1px solid #303A34",
+          marginBottom: 22,
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setTab("editor")}
+          style={{
+            padding: "10px 16px",
+            background: "transparent",
+            border: "none",
+            borderBottom: tab === "editor" ? "2px solid #C5F467" : "2px solid transparent",
+            color: tab === "editor" ? "#C5F467" : "#929C95",
+            fontSize: 13.5,
+            fontWeight: tab === "editor" ? 600 : 500,
+            cursor: "pointer",
+            marginBottom: -1,
+          }}
+        >
+          Plan editor
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("library")}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "10px 16px",
+            background: "transparent",
+            border: "none",
+            borderBottom: tab === "library" ? "2px solid #C5F467" : "2px solid transparent",
+            color: tab === "library" ? "#C5F467" : "#929C95",
+            fontSize: 13.5,
+            fontWeight: tab === "library" ? 600 : 500,
+            cursor: "pointer",
+            marginBottom: -1,
+          }}
+        >
+          <span>Saved workflows</span>
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              padding: "1px 7px",
+              borderRadius: 10,
+              backgroundColor: tab === "library" ? "rgba(197, 244, 103, 0.15)" : "#191F1C",
+              color: tab === "library" ? "#C5F467" : "#929C95",
+              border: "1px solid #303A34",
+            }}
+          >
+            {saved.length}
+          </span>
+        </button>
       </nav>
-      {error && <div className="home-error" role="alert"><span>{error}</span><button type="button" onClick={() => setError(null)}>Dismiss</button></div>}
+
+      {error && (
+        <div
+          role="alert"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            padding: "12px 16px",
+            borderRadius: 10,
+            backgroundColor: "rgba(248, 113, 113, 0.1)",
+            border: "1px solid rgba(248, 113, 113, 0.4)",
+            color: "#F87171",
+            fontSize: 13,
+            marginBottom: 18,
+          }}
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            style={{ background: "transparent", border: "none", color: "#F87171", cursor: "pointer", padding: 4 }}
+            aria-label="Dismiss error"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       {tab === "editor" ? (
         <>
           {draft.change_summary?.startsWith("Prepared from your recording because a complete draft could not be returned") && (
-            <div role="status" style={{ margin: "0 0 16px", padding: "12px 16px", border: "1px solid #8a6a2e", borderRadius: 10, background: "#211c11", color: "#e8d29d" }}>
-              This draft is based on your captured steps. Review every target, value, and action before approving it.
+            <div
+              role="status"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                margin: "0 0 18px",
+                padding: "12px 16px",
+                border: "1px solid rgba(251, 191, 36, 0.35)",
+                borderRadius: 10,
+                backgroundColor: "rgba(251, 191, 36, 0.08)",
+                color: "#FBBF24",
+                fontSize: 13,
+              }}
+            >
+              <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+              <span>This draft is based on your captured steps. Review every target, value, and action before approving it.</span>
             </div>
           )}
-          <div className="workflow-detail-form">
-            <label>Workflow name<input value={draft.title} onChange={(event) => updateDraft({ title: event.target.value })} /></label>
-            <label>Goal<input value={draft.intent} onChange={(event) => updateDraft({ intent: event.target.value })} /></label>
-            <label className="workflow-origin-field">Allowed websites <textarea rows={2} value={draft.allowed_origins.join("\n")}
-              onChange={(event) => updateDraft({ allowed_origins: event.target.value.split(/[\n,]/).map((origin) => origin.trim()).filter(Boolean) })}
-              placeholder="https://app.example.com&#10;One origin per line" />
-              <small>Use only websites you have reviewed. Approval will be limited to this list.</small>
-            </label>
+
+          {/* Metadata Form Card */}
+          <div
+            style={{
+              backgroundColor: "#191F1C",
+              border: "1px solid #303A34",
+              borderRadius: 14,
+              padding: "20px 22px",
+              marginBottom: 20,
+            }}
+          >
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+                gap: 16,
+                marginBottom: 16,
+              }}
+            >
+              <div>
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    color: "#F4F6F2",
+                    marginBottom: 7,
+                  }}
+                >
+                  Workflow name
+                </label>
+                <input
+                  value={draft.title}
+                  onChange={(event) => updateDraft({ title: event.target.value })}
+                  style={{
+                    width: "100%",
+                    padding: "10px 13px",
+                    borderRadius: 8,
+                    backgroundColor: "#141816",
+                    border: "1px solid #303A34",
+                    color: "#F4F6F2",
+                    fontSize: 13.5,
+                    boxSizing: "border-box",
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    color: "#F4F6F2",
+                    marginBottom: 7,
+                  }}
+                >
+                  Goal
+                </label>
+                <input
+                  value={draft.intent}
+                  onChange={(event) => updateDraft({ intent: event.target.value })}
+                  style={{
+                    width: "100%",
+                    padding: "10px 13px",
+                    borderRadius: 8,
+                    backgroundColor: "#141816",
+                    border: "1px solid #303A34",
+                    color: "#F4F6F2",
+                    fontSize: 13.5,
+                    boxSizing: "border-box",
+                  }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: "#F4F6F2",
+                  marginBottom: 7,
+                }}
+              >
+                Allowed websites
+              </label>
+              <textarea
+                rows={2}
+                value={draft.allowed_origins.join("\n")}
+                onChange={(event) =>
+                  updateDraft({
+                    allowed_origins: event.target.value
+                      .split(/[\n,]/)
+                      .map((origin) => origin.trim())
+                      .filter(Boolean),
+                  })
+                }
+                placeholder={"https://app.example.com\nOne origin per line"}
+                style={{
+                  width: "100%",
+                  padding: "10px 13px",
+                  borderRadius: 8,
+                  backgroundColor: "#141816",
+                  border: "1px solid #303A34",
+                  color: "#F4F6F2",
+                  fontSize: 13.5,
+                  resize: "vertical",
+                  boxSizing: "border-box",
+                }}
+              />
+              <small style={{ display: "block", marginTop: 6, fontSize: 12, color: "#929C95" }}>
+                Use only websites you have reviewed. Approval will be limited to this list.
+              </small>
+            </div>
           </div>
-          <WorkflowGraph workflow={draft} onWorkflowChange={(updated) => updateDraft({ steps: updated.steps, final_postconditions: updated.final_postconditions })} />
-          <footer className="workflow-editor-footer"><span>Saving edits creates a new version and clears approval for the previous version.</span>
-            <button type="button" className="home-button home-button-primary" onClick={handleReviewPermissions} disabled={!draft.steps.some((step) => step.enabled)}>Review permissions <span>→</span></button>
+
+          <WorkflowGraph
+            workflow={draft}
+            onWorkflowChange={(updated) =>
+              updateDraft({ steps: updated.steps, final_postconditions: updated.final_postconditions })
+            }
+          />
+
+          <footer
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 14,
+              marginTop: 20,
+              padding: "16px 20px",
+              backgroundColor: "#191F1C",
+              border: "1px solid #303A34",
+              borderRadius: 12,
+            }}
+          >
+            <span style={{ fontSize: 13, color: "#929C95" }}>
+              Saving edits creates a new version and clears approval for the previous version.
+            </span>
+            <button
+              type="button"
+              onClick={handleReviewPermissions}
+              disabled={!draft.steps.some((step) => step.enabled)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 20px",
+                borderRadius: 8,
+                backgroundColor: draft.steps.some((step) => step.enabled) ? "#C5F467" : "#212925",
+                color: draft.steps.some((step) => step.enabled) ? "#101312" : "#66726A",
+                border: "none",
+                fontSize: 13.5,
+                fontWeight: 700,
+                cursor: draft.steps.some((step) => step.enabled) ? "pointer" : "not-allowed",
+              }}
+            >
+              <ShieldCheck size={16} />
+              <span>Review permissions</span>
+              <ArrowRight size={15} />
+            </button>
           </footer>
         </>
       ) : (
-        <div className="workflow-library-panel">
-          <div className="workflow-library-search"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search saved workflows" /></div>
-          {loading ? <div className="home-empty">Loading saved workflows…</div> : filtered.length === 0 ? (
-            <div className="home-empty"><b>{saved.length ? "No workflows match that search." : "No saved workflows yet."}</b><p>Save a reviewed plan from the editor to build your library.</p></div>
-          ) : filtered.map((item) => (
-            <article className="saved-workflow-row" key={item.workflow_id}>
-              <span className="home-workflow-mark">⌘</span><div className="saved-workflow-copy"><b>{item.title}</b><p>{item.intent}</p><small>{item.steps.filter((step) => step.enabled).length} enabled steps · v{item.version} · {item.allowed_origins.length ? item.allowed_origins.join(", ") : "No websites allowed"}</small></div>
-              <div className="saved-workflow-actions"><button type="button" onClick={() => openWorkflow(item)}>Open</button><button type="button" onClick={() => duplicateWorkflow(item)}>Duplicate</button></div>
-            </article>
-          ))}
-          <button className="home-button home-button-secondary" type="button" onClick={() => void loadSaved()} disabled={loading}>Refresh library</button>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {/* Search Bar */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              padding: "0 14px",
+              backgroundColor: "#191F1C",
+              border: "1px solid #303A34",
+              borderRadius: 10,
+            }}
+          >
+            <Search size={16} color="#929C95" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search saved workflows"
+              style={{
+                flex: 1,
+                padding: "11px 0",
+                background: "transparent",
+                border: "none",
+                outline: "none",
+                color: "#F4F6F2",
+                fontSize: 13.5,
+              }}
+            />
+          </div>
+
+          {loading ? (
+            <div style={{ padding: 32, textAlign: "center", color: "#929C95", fontSize: 13.5 }}>
+              Loading saved workflows…
+            </div>
+          ) : filtered.length === 0 ? (
+            <div
+              style={{
+                padding: "36px 24px",
+                textAlign: "center",
+                backgroundColor: "#191F1C",
+                border: "1px dashed #303A34",
+                borderRadius: 12,
+              }}
+            >
+              <b style={{ display: "block", color: "#F4F6F2", fontSize: 15, marginBottom: 6 }}>
+                {saved.length ? "No workflows match that search." : "No saved workflows yet."}
+              </b>
+              <p style={{ margin: 0, color: "#929C95", fontSize: 13 }}>
+                Save a reviewed plan from the editor to build your library.
+              </p>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {filtered.map((item) => (
+                <article
+                  key={item.workflow_id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 16,
+                    flexWrap: "wrap",
+                    padding: "16px 20px",
+                    backgroundColor: "#191F1C",
+                    border: "1px solid #303A34",
+                    borderRadius: 12,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 14, flex: 1, minWidth: 240 }}>
+                    <span
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 9,
+                        backgroundColor: "rgba(197, 244, 103, 0.12)",
+                        border: "1px solid rgba(197, 244, 103, 0.25)",
+                        color: "#C5F467",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <GitBranch size={17} />
+                    </span>
+                    <div>
+                      <b style={{ display: "block", fontSize: 15, color: "#F4F6F2", marginBottom: 4 }}>
+                        {item.title}
+                      </b>
+                      <p style={{ margin: "0 0 6px", fontSize: 13, color: "#929C95", lineHeight: 1.4 }}>
+                        {item.intent}
+                      </p>
+                      <small style={{ fontSize: 12, color: "#66726A" }}>
+                        {item.steps.filter((step) => step.enabled).length} enabled steps · v{item.version} ·{" "}
+                        {item.allowed_origins.length ? item.allowed_origins.join(", ") : "No websites allowed"}
+                      </small>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => openWorkflow(item)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "8px 14px",
+                        borderRadius: 8,
+                        backgroundColor: "#C5F467",
+                        color: "#101312",
+                        border: "none",
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <FolderOpen size={14} /> Open
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => duplicateWorkflow(item)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "8px 14px",
+                        borderRadius: 8,
+                        backgroundColor: "#212925",
+                        color: "#F4F6F2",
+                        border: "1px solid #303A34",
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Copy size={14} /> Duplicate
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+
+          <div>
+            <button
+              type="button"
+              onClick={() => void loadSaved()}
+              disabled={loading}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "9px 16px",
+                borderRadius: 8,
+                backgroundColor: "#191F1C",
+                color: "#F4F6F2",
+                border: "1px solid #303A34",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: loading ? "not-allowed" : "pointer",
+              }}
+            >
+              <RefreshCw size={14} /> Refresh library
+            </button>
+          </div>
         </div>
       )}
     </section>

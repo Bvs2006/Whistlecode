@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
+import Nango from "@nangohq/frontend";
 import {
   fetchIntegrations,
   connectIntegration,
   startIntegrationOAuth,
+  createNangoSession,
   disconnectIntegration,
   testIntegration,
   executeTool,
@@ -49,7 +51,8 @@ export const IntegrationHubView: React.FC = () => {
   const [integrationFilter, setIntegrationFilter] = useState<"all" | "connected" | "available">("all");
 
   const secretIntegrations = new Set(["integ_gemini", "integ_groq", "integ_grok", "integ_openrouter"]);
-  const oauthIntegrations = new Set(["integ_gmail", "integ_gdrive", "integ_gcalendar", "integ_github", "integ_slack", "integ_microsoft"]);
+  const nangoIntegrations = new Set(["integ_trello", "integ_google_sheets", "integ_gmail", "integ_discord"]);
+  const oauthIntegrations = new Set(["integ_gdrive", "integ_gcalendar", "integ_github", "integ_slack", "integ_microsoft"]);
 
   const loadData = async () => {
     setIsLoading(true);
@@ -77,6 +80,40 @@ export const IntegrationHubView: React.FC = () => {
   const handleConnect = async (integ: IntegrationDefinition) => {
     setNotice(null);
     try {
+      if (nangoIntegrations.has(integ.id)) {
+        setIsLoading(true);
+        try {
+          const session = await createNangoSession(integ.id);
+          if (session.token) {
+            setNotice(`Connecting to ${integ.name} via Nango Connect...`);
+            const nango = new Nango();
+            nango.openConnectUI({
+              sessionToken: session.token,
+              onEvent: async (event: any) => {
+                if (event.type === "connect") {
+                  setNotice(`Successfully connected to ${integ.name}!`);
+                  await loadData();
+                  await handleTest(integ);
+                } else if (event.type === "close") {
+                  await loadData();
+                }
+              },
+            });
+            return;
+          } else if (session.connect_url) {
+            window.open(
+              session.connect_url,
+              `nango_connect_${integ.id}`,
+              "width=600,height=750,toolbar=no,menubar=no,scrollbars=yes"
+            );
+            return;
+          }
+        } catch (err: any) {
+          setNotice(`Failed to open Nango Connect: ${err.message || err}`);
+        } finally {
+          setIsLoading(false);
+        }
+      }
       if (oauthIntegrations.has(integ.id)) {
         const authorizationUrl = await startIntegrationOAuth(integ.id);
         window.location.assign(authorizationUrl);
@@ -337,7 +374,11 @@ export const IntegrationHubView: React.FC = () => {
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold transition-colors shadow-lg shadow-purple-600/30"
                   >
                     <Plug className="w-3.5 h-3.5" />
-                    {oauthIntegrations.has(selectedInteg.id) ? "Sign in to connect" : "Connect Service"}
+                    {nangoIntegrations.has(selectedInteg.id)
+                      ? `Connect ${selectedInteg.name}`
+                      : oauthIntegrations.has(selectedInteg.id)
+                      ? "Sign in to connect"
+                      : "Connect Service"}
                   </button>
                 )}
               </div>

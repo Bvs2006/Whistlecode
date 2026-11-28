@@ -1,4 +1,5 @@
 from __future__ import annotations
+import base64
 import os
 from typing import Dict, Any, Optional, Tuple, List
 from playwright.async_api import async_playwright, Browser, BrowserContext, Page, Locator
@@ -99,6 +100,34 @@ class BrowserDriver(BaseDriver):
         context = step.target.context if step.target else None
         return await TargetResolver.resolve_candidates(self.page, candidate_list, context)
 
+    async def _find_target_with_retry(
+        self,
+        step: Step,
+        retries: int = 1,
+    ) -> Tuple[Optional[Locator], Optional[str], Optional[TargetCandidate]]:
+        locator, err, winning = await self.find_target(step)
+        if locator or not self.page:
+            return locator, err, winning
+        for _ in range(retries):
+            try:
+                await self.page.wait_for_load_state("domcontentloaded", timeout=3000)
+                await self.page.wait_for_timeout(350)
+            except Exception:
+                pass
+            locator, err, winning = await self.find_target(step)
+            if locator:
+                return locator, err, winning
+        return locator, err, winning
+
+    async def _capture_failure_screenshot(self, observed: Dict[str, Any]) -> None:
+        if not self.page:
+            return
+        try:
+            ss_bytes = await self.page.screenshot(type="jpeg", quality=40)
+            observed["failure_screenshot"] = f"data:image/jpeg;base64,{base64.b64encode(ss_bytes).decode('utf-8')}"
+        except Exception:
+            pass
+
     async def act(
         self,
         step: Step,
@@ -115,12 +144,13 @@ class BrowserDriver(BaseDriver):
             if step.action == ActionType.NAVIGATE:
                 raw_url = step.args.get("url", "")
                 url = self.substitute_params(raw_url, parameters)
-                await self.page.goto(url, timeout=10000)
+                await self.page.goto(url, timeout=15000)
                 await self.page.wait_for_load_state("domcontentloaded")
 
             elif step.action == ActionType.CLICK:
-                locator, err, winning = await self.find_target(step)
+                locator, err, winning = await self._find_target_with_retry(step)
                 if err or not locator:
+                    await self._capture_failure_screenshot(observed)
                     return False, err or "Element not found", observed
                 if winning:
                     observed["matched_target_strategy"] = winning.strategy
@@ -128,8 +158,9 @@ class BrowserDriver(BaseDriver):
                 await locator.click(timeout=5000)
 
             elif step.action == ActionType.TYPE:
-                locator, err, winning = await self.find_target(step)
+                locator, err, winning = await self._find_target_with_retry(step)
                 if err or not locator:
+                    await self._capture_failure_screenshot(observed)
                     return False, err or "Element not found", observed
                 if winning:
                     observed["matched_target_strategy"] = winning.strategy
@@ -139,8 +170,9 @@ class BrowserDriver(BaseDriver):
                 await locator.fill(val, timeout=5000)
 
             elif step.action == ActionType.SELECT:
-                locator, err, winning = await self.find_target(step)
+                locator, err, winning = await self._find_target_with_retry(step)
                 if err or not locator:
+                    await self._capture_failure_screenshot(observed)
                     return False, err or "Element not found", observed
                 if winning:
                     observed["matched_target_strategy"] = winning.strategy
@@ -232,6 +264,7 @@ class BrowserDriver(BaseDriver):
             if self.page:
                 try:
                     observed["current_url"] = self.page.url
+                    await self._capture_failure_screenshot(observed)
                 except Exception:
                     pass
             return False, str(e), observed

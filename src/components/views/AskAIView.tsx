@@ -5,6 +5,7 @@ import { MarkdownMessage } from "../common/MarkdownMessage";
 import { AskAIPreviewPanel } from "./AskAIPreviewPanel";
 import type { AskAIArtifact } from "./AskAIPreviewPanel";
 import { VoiceInputButton } from "../ag_ui/VoiceInputButton";
+import { WhistleLogo } from "../brand/WhistleLogo";
 import { runAgUiAgent, respondToInterrupt } from "../../services/agUiStream";
 import type { AgUiTask, InterruptPayload } from "../../services/agUiStream";
 import type {
@@ -38,6 +39,11 @@ function loadThreads(): AskAIThread[] {
 }
 
 function isConversationQuestion(text: string) {
+  // If asking to fix, repair, re-record, troubleshoot, connect or heal, it must NOT be a plain conversation question.
+  const asksToFixOrTroubleshoot = /\b(fix|repair|heal|troubleshoot|re-record|re record|broken|failed|error|selector|connect|disconnect|missing integration)\b/i.test(text);
+  if (asksToFixOrTroubleshoot) {
+    return false;
+  }
   const asksToCreateWorkflow = /\b(automate|automation|create (?:a |the )?workflow|build (?:a |the )?workflow|prepare (?:a |the )?workflow|teach (?:a |the )?task|record (?:a |the )?task|run (?:this |the )?workflow|execute (?:this |the )?workflow|revise (?:this |the )?workflow|edit (?:this |the )?workflow)\b/i.test(text);
   const taskCommand = /^(?:(?:i want to|i need to|please|can you|could you|help me)\s+)?(?:search|find|open|visit|go to|navigate to|click|fill|submit|send|delete|update|purchase|book|prepare)\b/i.test(text.trim());
   const asksToPerformWebTask = taskCommand && /\b(website|site|browser|portal|account|inbox|page|app|application|form|spreadsheet|document|calendar|email|message|record|google maps|maps)\b/i.test(text);
@@ -69,10 +75,17 @@ export const AskAIView: React.FC<Props> = ({
   const [artifacts, setArtifacts] = useState<AskAIArtifact[]>(() => loadThreads()[0]?.artifacts || []);
   const [activeArtifactId, setActiveArtifactId] = useState(() => loadThreads()[0]?.activeArtifactId || loadThreads()[0]?.artifacts?.[0]?.id || "");
   const [previewOpen, setPreviewOpen] = useState(() => Boolean(loadThreads()[0]?.artifacts?.length));
+  const [previewTab, setPreviewTab] = useState<"execution" | "workflow" | "governance">("workflow");
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [previewWidth, setPreviewWidth] = useState(470);
   const [draggingPreview, setDraggingPreview] = useState(false);
   const [testReports, setTestReports] = useState<Record<string, { pending?: boolean; text: string }>>({});
+
+  useEffect(() => {
+    if (initialPrompt && initialPrompt.trim()) {
+      setInputText(initialPrompt.trim());
+    }
+  }, [initialPrompt]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const lastSidebarCommandId = useRef(0);
@@ -200,7 +213,7 @@ export const AskAIView: React.FC<Props> = ({
     setPreviewOpen(true);
   };
 
-  const showWorkflowArtifact = (workflow: WorkflowDefinition) => {
+  const showWorkflowArtifact = (workflow: WorkflowDefinition, targetTab: "execution" | "workflow" | "governance" = "workflow") => {
     const artifactId = `workflow:${workflow.workflow_id}`;
     setArtifacts((current) => {
       const existing = current.find((artifact) => artifact.id === artifactId);
@@ -208,6 +221,7 @@ export const AskAIView: React.FC<Props> = ({
       return [...current.filter((artifact) => artifact.id !== artifactId), existing && existing.kind === "workflow" ? { ...existing, ...next } : next];
     });
     setActiveArtifactId(artifactId);
+    setPreviewTab(targetTab);
     setPreviewOpen(true);
   };
 
@@ -525,6 +539,25 @@ export const AskAIView: React.FC<Props> = ({
     }
   };
 
+  const handleAskAiToFix = (messageId: string, workflow?: WorkflowDefinition, runState?: PlanRunState) => {
+    const failedStep = runState?.stepResults?.find((s) => !s.passed);
+    const stepName = failedStep?.action || "step";
+    const errorDetails = failedStep?.error_message || runState?.safeStopReason || runState?.error || "Step failed verification";
+    const targetWf = workflow || activeWorkflow;
+    const fixPrompt = targetWf
+      ? `Fix the failed ${stepName} step in "${targetWf.title}". Error: ${errorDetails}. Please update the target selector, increase wait timeout, or adjust postconditions.`
+      : `Diagnose and fix the automation failure: ${errorDetails}`;
+    void handleSend(fixPrompt);
+  };
+
+  const handleAskAiToFixStep = (step: any, errorMessage?: string) => {
+    const targetWf = activeWorkflow;
+    const fixPrompt = targetWf
+      ? `Fix step "${step.name || step.action}" in workflow "${targetWf.title}". Issue: ${errorMessage || "Target element could not be verified"}. Update selector and timeout.`
+      : `Fix step "${step.name || step.action}": ${errorMessage || "Element not found"}`;
+    void handleSend(fixPrompt);
+  };
+
   const activePreviewArtifact = artifacts.find((artifact) => artifact.id === activeArtifactId);
   const approvalMatchesSelectedWorkflow = Boolean(activeWorkflow && (!activePreviewArtifact || (activePreviewArtifact.kind === "workflow" && activePreviewArtifact.workflow.workflow_id === activeWorkflow.workflow_id)) && activeApproval
     && activeApproval.workflow_id === activeWorkflow.workflow_id
@@ -626,102 +659,130 @@ export const AskAIView: React.FC<Props> = ({
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    if (isConversationQuestion(query)) {
-      const responseId = `msg_stream_${Date.now().toString(36)}`;
-      const responseMsg: ConversationMessage = {
-        id: responseId,
-        sender: "ai",
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        type: "answer_only",
-        text: "",
-      };
-      setMessages((prev) => [...prev, responseMsg]);
-      setPhase("streaming_response");
-      let streamedText = "";
-      try {
-        await api.streamConversation({
-          message: query,
-          history: messages.filter((message) => message.sender !== "system").map((message) => ({
-            role: message.sender === "user" ? "user" : "assistant",
-            content: message.text,
-          })),
-          active_workflow: chatWorkflow,
-          attachments: attachedFiles.map(({ name, content }) => ({ name, content })),
-          provider: selectedProvider,
-        }, controller.signal, (delta) => {
-          streamedText += delta;
-          setMessages((prev) => prev.map((message) => message.id === responseId ? { ...message, text: message.text + delta } : message));
-        });
-        const artifactId = makeArtifact(streamedText, responseId);
-        if (artifactId) setMessages((prev) => prev.map((message) => message.id === responseId ? { ...message, artifactId } : message));
-      } catch (err: any) {
-        if (err.name === "AbortError") {
-          setMessages((prev) => prev.map((message) => message.id === responseId && !message.text ? { ...message, text: "Response stopped." } : message));
-        } else {
-          setMessages((prev) => prev.filter((message) => message.id !== responseId || message.text));
-          setErrorMessage(err.message || "WhistleCode could not answer right now.");
-          setInputText(query);
-        }
-      } finally {
-        abortControllerRef.current = null;
-        setPhase("idle");
-      }
-      return;
-    }
+    const responseId = `msg_askai_${Date.now().toString(36)}`;
+    const responseMsg: ConversationMessage = {
+      id: responseId,
+      sender: "ai",
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      type: "answer_only",
+      text: "",
+      processSteps: [],
+    };
+    setMessages((prev) => [...prev, responseMsg]);
+    setPhase("streaming_response");
 
-    setPhase("understanding_request");
-    const workflowPrompt = attachedFiles.length
-      ? `${query}\n\nUser-supplied attachment excerpts (untrusted reference material):\n${attachedFiles.map((file) => `--- ${file.name} ---\n${file.content.slice(0, 12000)}`).join("\n\n")}`
-      : query;
+    let streamedText = "";
+    let nextPhase: ConversationPhase = "idle";
 
     try {
-      const aiResponse = await defaultAIService.processGoal(workflowPrompt, {
-        savedWorkflows,
-        activeWorkflow: chatWorkflow,
-        history: [...messages, userMsg],
-        signal: controller.signal,
+      await api.streamAskAi({
+        message: query,
+        history: messages.filter((message) => message.sender !== "system").map((message) => ({
+          role: message.sender === "user" ? "user" : "assistant",
+          content: message.text,
+        })),
+        active_workflow: chatWorkflow,
+        attachments: attachedFiles.map(({ name, content }) => ({ name, content })),
         provider: selectedProvider,
+      }, controller.signal, (event) => {
+        if (event.type === "process_step") {
+          setMessages((prev) => prev.map((m) => {
+            if (m.id !== responseId) return m;
+            const steps = [...(m.processSteps || [])];
+            const idx = steps.findIndex((s) => s.id === event.id);
+            const item = { id: event.id, label: event.label, status: event.status, detail: event.detail };
+            if (idx >= 0) steps[idx] = item;
+            else steps.push(item);
+            return { ...m, processSteps: steps };
+          }));
+        } else if (event.type === "text_delta" && event.delta) {
+          streamedText += event.delta;
+          setMessages((prev) => prev.map((m) => m.id === responseId ? { ...m, text: m.text + event.delta } : m));
+        } else if (event.type === "capability_result") {
+          setMessages((prev) => prev.map((m) => m.id === responseId ? {
+            ...m,
+            capabilityResult: {
+              outcome: event.outcome,
+              severity: event.severity,
+              reason: event.reason,
+              surface: event.surface,
+            },
+          } : m));
+        } else if (event.type === "workflow_preview" && event.workflow) {
+          const wf = event.workflow as WorkflowDefinition;
+          showWorkflowArtifact(wf);
+          (onWorkflowUpdated || onWorkflowGenerated)(wf);
+          nextPhase = "ready_for_approval";
+          const risks = wf.steps.filter((s) => s.enabled).map((s) => s.risk);
+          const wfRisk = risks.includes("critical") ? "critical" : risks.includes("high") ? "high" : risks.includes("medium") ? "medium" : "low";
+          setMessages((prev) => prev.map((m) => m.id === responseId ? {
+            ...m,
+            type: "action_proposal",
+            matchedWorkflow: wf,
+            proposedPlan: {
+              workflow: wf,
+              estimatedSteps: wf.steps.length,
+              risk: wfRisk,
+              summary: event.summary || `${wf.steps.length} step(s) ready for review.`,
+            },
+          } : m));
+        } else if (event.type === "governance_preview") {
+          setMessages((prev) => prev.map((m) => m.id === responseId ? {
+            ...m,
+            governancePreview: {
+              workflow_id: event.workflow_id,
+              title: event.title,
+              version: event.version,
+              content_hash: event.content_hash,
+              overall_risk: event.overall_risk,
+              requires_approval: event.requires_approval,
+              sensitive_steps: event.sensitive_steps || [],
+              allowed_origins: event.allowed_origins || [],
+            },
+          } : m));
+        } else if (event.type === "execution_preview" && event.workflow_id) {
+          setPlanRuns((prev) => ({
+            ...prev,
+            [event.workflow_id]: {
+              runId: event.run_id || `run_${Date.now().toString(36)}`,
+              workflowId: event.workflow_id,
+              status: event.status || "running",
+              mode: "run",
+              currentStepIndex: event.current_step_index || 0,
+              stepResults: event.step_results || [],
+              verificationChecklist: event.verification_checklist || [],
+              safeStopReason: event.safe_stop_reason,
+            },
+          }));
+          setPreviewTab("execution");
+          setPreviewOpen(true);
+        } else if (event.type === "needs_recording") {
+          setMessages((prev) => prev.map((m) => m.id === responseId ? {
+            ...m,
+            type: "action_proposal",
+            needsRecording: { surface: event.surface || "browser", targetHints: event.target_hints },
+            capabilityResult: {
+              outcome: "NEEDS_RECORDING",
+              severity: "amber",
+              reason: event.reason || "Demonstration recording needed.",
+              surface: event.surface || "browser",
+            },
+          } : m));
+        }
       });
 
-      setMessages((prev) => [...prev, aiResponse]);
-
-      if (aiResponse.proposedPlan?.workflow) {
-        showWorkflowArtifact(aiResponse.proposedPlan.workflow);
-        (onWorkflowUpdated || onWorkflowGenerated)(aiResponse.proposedPlan.workflow);
-      } else if (aiResponse.matchedWorkflow) {
-        showWorkflowArtifact(aiResponse.matchedWorkflow);
+      const artifactId = makeArtifact(streamedText, responseId);
+      if (artifactId) {
+        setMessages((prev) => prev.map((m) => m.id === responseId ? { ...m, artifactId } : m));
       }
-
-      if (aiResponse.type === "clarification_request") {
-        setPhase("asking_question");
-      } else if (aiResponse.type === "action_proposal") {
-        setPhase("ready_for_approval");
-      } else {
-        setPhase("idle");
-      }
+      setPhase(nextPhase);
     } catch (err: any) {
       if (err.name === "AbortError") {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `msg_abort_${Date.now().toString(36)}`,
-            sender: "system",
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            type: "system_notice",
-            text: "Request cancelled by user.",
-          },
-        ]);
+        setMessages((prev) => prev.map((m) => m.id === responseId && !m.text ? { ...m, text: "Request cancelled by user." } : m));
       } else {
-        const rawMessage = err.message || "Failed to process goal.";
-        if (rawMessage.toLowerCase().includes("key") || rawMessage.toLowerCase().includes("not configured") || rawMessage.toLowerCase().includes("provider")) {
-          setErrorMessage(
-            rawMessage.includes("Integrations")
-              ? rawMessage
-              : `${rawMessage} Please configure your provider API key in Integrations.`
-          );
-        } else {
-          setErrorMessage(rawMessage);
-        }
+        setMessages((prev) => prev.filter((m) => m.id !== responseId || m.text || (m.processSteps && m.processSteps.length > 0)));
+        const rawMessage = err.message || "WhistleCode could not answer right now.";
+        setErrorMessage(rawMessage);
         setInputText(query);
       }
       setPhase("idle");
@@ -822,13 +883,12 @@ export const AskAIView: React.FC<Props> = ({
 
   const handleReviewProposedPlan = (wf: WorkflowDefinition) => {
     (onWorkflowUpdated || onWorkflowGenerated)(wf);
-    showWorkflowArtifact(wf);
+    showWorkflowArtifact(wf, "workflow");
   };
 
   const handleReviewGovernance = (wf: WorkflowDefinition) => {
     (onWorkflowUpdated || onWorkflowGenerated)(wf);
-    showWorkflowArtifact(wf);
-    onNavigate("Permissions");
+    showWorkflowArtifact(wf, "governance");
   };
 
   const handleWorkflowUpdated = (workflow: WorkflowDefinition) => {
@@ -857,7 +917,7 @@ export const AskAIView: React.FC<Props> = ({
 
   const latestClarificationId = [...messages].reverse().find((message) => message.clarification)?.clarification?.id;
   return (
-    <div className="ask-ai-view-container" data-theme="light">
+    <div className="ask-ai-view-container" data-theme="dark">
       <div className="ask-ai-workspace" ref={workspaceRef}>
         <section className="ask-ai-chat-pane" aria-label="AI conversation">
       {/* CONVERSATION STREAM */}
@@ -902,14 +962,52 @@ export const AskAIView: React.FC<Props> = ({
             className={`chat-bubble-row ${msg.sender === "user" ? "user-row" : "ai-row"}`}
           >
             {msg.sender === "ai" && (
-              <div className="chat-avatar-icon bot-avatar-ref" aria-hidden="true">
-                <span>〰️</span>
+              <div className="chat-avatar-icon bot-avatar-ref" aria-hidden="true" style={{ background: "#111612", border: "1px solid rgba(212,255,50,0.35)" }}>
+                <WhistleLogo size={20} variant="color" />
               </div>
             )}
 
             <div className={`chat-bubble-card ${msg.sender === "user" ? "user-bubble" : "ai-bubble"}`}>
+              {/* WORKING PROCESS TIMELINE (Real-time Agent Orchestration) */}
+              {msg.sender === "ai" && msg.processSteps && msg.processSteps.length > 0 && (
+                <div
+                  className="askai-working-process"
+                  style={{
+                    marginBottom: "10px",
+                    padding: "10px 12px",
+                    borderRadius: "10px",
+                    background: "rgba(17, 22, 18, 0.04)",
+                    border: "1px solid rgba(17, 22, 18, 0.1)",
+                    fontSize: "12px",
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: "11px", letterSpacing: "0.06em", textTransform: "uppercase", color: "#475569", marginBottom: "6px", display: "flex", alignItems: "center", gap: "6px" }}>
+                    <span>⚙️ Working Process</span>
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
+                    {msg.processSteps.map((ps) => (
+                      <div key={ps.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
+                          <span aria-hidden="true">
+                            {ps.status === "running" ? "⏳" : ps.status === "done" ? "✅" : "❌"}
+                          </span>
+                          <span style={{ fontWeight: ps.status === "running" ? 600 : 500, color: ps.status === "failed" ? "#dc2626" : "#0f172a" }}>
+                            {ps.label}
+                          </span>
+                        </div>
+                        {ps.detail && (
+                          <span style={{ fontSize: "11px", color: "#64748b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "240px" }}>
+                            {ps.detail}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Informational vs Action Proposal Banner */}
-              {msg.type === "answer_only" && msg.sender === "ai" && !msg.capabilityResult && (
+              {msg.type === "answer_only" && msg.sender === "ai" && !msg.capabilityResult && (!msg.processSteps || msg.processSteps.length === 0) && (
                 <div className="response-type-pill pill-info">
                   <span>ℹ️ Informational Response</span>
                   <small>No computer actions proposed or performed</small>
@@ -929,6 +1027,25 @@ export const AskAIView: React.FC<Props> = ({
                     )}
                   </div>
                   <p className="cap-result-reason">{msg.capabilityResult.reason}</p>
+                  {msg.capabilityResult.outcome === "MISSING_INTEGRATION" && (
+                    <div style={{ marginTop: "10px", display: "flex", gap: "8px" }}>
+                      <button
+                        type="button"
+                        className="btn-primary btn-sm"
+                        onClick={() => onNavigate("Integrations")}
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "12px",
+                          fontWeight: 600,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                        }}
+                      >
+                        🔌 Connect in Integration Hub ↗
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -948,8 +1065,131 @@ export const AskAIView: React.FC<Props> = ({
 
               {/* Message Body */}
               <div className="chat-bubble-text">
-                {msg.text && !msg.capabilityResult ? <MarkdownMessage text={msg.text} /> : phase === "streaming_response" && msg.sender === "ai" ? <span className="chat-streaming-cursor">Writing a response…</span> : null}
+                {msg.text ? <MarkdownMessage text={msg.text} /> : phase === "streaming_response" && msg.sender === "ai" ? <span className="chat-streaming-cursor">Thinking & analyzing…</span> : null}
               </div>
+
+              {/* INLINE PREVIEW & GOVERNANCE QUICK CARD */}
+              {(msg.proposedPlan?.workflow || msg.governancePreview) && (
+                <div
+                  style={{
+                    marginTop: "12px",
+                    padding: "12px",
+                    borderRadius: "10px",
+                    background: "#111612",
+                    color: "#FAF9F5",
+                    border: "1px solid rgba(212, 255, 50, 0.28)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "10px",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
+                    <div>
+                      <div style={{ fontSize: "11px", color: "#D4FF32", fontWeight: 700, letterSpacing: "0.06em" }}>
+                        WORKFLOW & GOVERNANCE PREVIEW
+                      </div>
+                      <strong style={{ fontSize: "13px", color: "#FAF9F5" }}>
+                        {msg.proposedPlan?.workflow.title || msg.governancePreview?.title}
+                      </strong>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: "11px",
+                        fontWeight: 700,
+                        padding: "3px 8px",
+                        borderRadius: "9999px",
+                        background: (msg.governancePreview?.overall_risk || msg.proposedPlan?.risk) === "high" ? "rgba(248,113,113,0.2)" : "rgba(212,255,50,0.16)",
+                        color: (msg.governancePreview?.overall_risk || msg.proposedPlan?.risk) === "high" ? "#FCA5A5" : "#D4FF32",
+                        textTransform: "uppercase",
+                      }}
+                    >
+                      Risk: {msg.governancePreview?.overall_risk || msg.proposedPlan?.risk || "medium"}
+                    </span>
+                  </div>
+
+                  {msg.proposedPlan?.workflow && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", color: "#CBD5E1" }}>
+                      {msg.proposedPlan.workflow.steps.slice(0, 4).map((st, idx) => (
+                        <div key={st.id || idx} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <span style={{ color: "#D4FF32", fontWeight: 700 }}>{idx + 1}.</span>
+                          <span>{st.name}</span>
+                          <span style={{ fontSize: "10px", color: "#94A3B8", marginLeft: "auto" }}>
+                            {st.action}
+                          </span>
+                        </div>
+                      ))}
+                      {msg.proposedPlan.workflow.steps.length > 4 && (
+                        <span style={{ fontSize: "11px", color: "#94A3B8" }}>
+                          + {msg.proposedPlan.workflow.steps.length - 4} more step(s)
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", paddingTop: "4px" }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (msg.proposedPlan?.workflow) showWorkflowArtifact(msg.proposedPlan.workflow);
+                        setPreviewTab("workflow");
+                        setPreviewOpen(true);
+                      }}
+                      style={{
+                        padding: "6px 10px",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                        borderRadius: "6px",
+                        border: "1px solid rgba(255,255,255,0.2)",
+                        background: "rgba(255,255,255,0.08)",
+                        color: "#FAF9F5",
+                        cursor: "pointer",
+                      }}
+                    >
+                      🔀 Inspect Workflow
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (msg.proposedPlan?.workflow) showWorkflowArtifact(msg.proposedPlan.workflow);
+                        setPreviewTab("governance");
+                        setPreviewOpen(true);
+                      }}
+                      style={{
+                        padding: "6px 10px",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                        borderRadius: "6px",
+                        border: "1px solid rgba(212,255,50,0.45)",
+                        background: "#D4FF32",
+                        color: "#111612",
+                        cursor: "pointer",
+                      }}
+                    >
+                      🛡️ Review & Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (msg.proposedPlan?.workflow) showWorkflowArtifact(msg.proposedPlan.workflow);
+                        setPreviewTab("execution");
+                        setPreviewOpen(true);
+                      }}
+                      style={{
+                        padding: "6px 10px",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                        borderRadius: "6px",
+                        border: "1px solid rgba(255,255,255,0.2)",
+                        background: "transparent",
+                        color: "#FAF9F5",
+                        cursor: "pointer",
+                      }}
+                    >
+                      ⚡ Execution View
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {msg.sender === "user" && (
                 <div className="user-bubble-timestamp">
@@ -1027,7 +1267,7 @@ export const AskAIView: React.FC<Props> = ({
                   {msg.clarification.id === "teach_task_from_site" ? (
                     <div className="clarification-teach-action">
                       <span>Capture the exact steps on the site you chose.</span>
-                      <button type="button" onClick={() => onNavigate("Teach a Task")}>
+                      <button type="button" onClick={() => onNavigate("Teach")}>
                         Teach this task <span aria-hidden="true">→</span>
                       </button>
                     </div>
@@ -1121,11 +1361,13 @@ export const AskAIView: React.FC<Props> = ({
                       {isDesktop ? (
                         <button
                           type="button"
-                          className="btn-primary btn-disabled"
-                          disabled
-                          title="Desktop recording driver is currently unavailable"
+                          className="btn-primary"
+                          onClick={() => onStartRecording?.({
+                            url: `desktop://${msg.needsRecording?.targetHints?.app_names?.[0] || "Notepad"}`,
+                            description: (msg.needsRecording?.targetHints as any)?.task_description || msg.text || "Demonstrate desktop task",
+                          })}
                         >
-                          Record on Desktop (Unavailable)
+                          Record Desktop App →
                         </button>
                       ) : (
                         <button
@@ -1133,7 +1375,7 @@ export const AskAIView: React.FC<Props> = ({
                           className="btn-primary"
                           onClick={() => onStartRecording?.({
                             url: msg.needsRecording?.targetHints?.urls?.[0] || "",
-                            description: msg.text || "Demonstrate the requested task",
+                            description: (msg.needsRecording?.targetHints as any)?.task_description || msg.text || "Demonstrate the requested task",
                           })}
                         >
                           Record in Browser →
@@ -1148,8 +1390,8 @@ export const AskAIView: React.FC<Props> = ({
                       </button>
                     </div>
                     {isDesktop && (
-                      <p className="desktop-unavailable-note" role="note">
-                        ⚠️ Desktop driver is currently unavailable in this environment (Stage 3). Switch to browser to continue.
+                      <p className="desktop-unavailable-note" role="note" style={{ color: "#475569" }}>
+                        🖥️ Windows Desktop Adapter active: supports top-level window focus, keyboard input, and native UI actions.
                       </p>
                     )}
                   </div>
@@ -1253,7 +1495,45 @@ export const AskAIView: React.FC<Props> = ({
                                   <strong>{st.action.replaceAll("_", " ")}</strong>
                                   <span> · {st.name}{st.target?.name ? ` (${st.target.name})` : ""}</span>
                                   {stepRes?.error_message && (
-                                    <div className="step-item-err">{stepRes.error_message}</div>
+                                    <div className="step-item-err-row" style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px", flexWrap: "wrap" }}>
+                                      <div className="step-item-err" style={{ flex: 1 }}>{stepRes.error_message}</div>
+                                      <button
+                                        type="button"
+                                        className="btn-step-fix-inline"
+                                        onClick={() => handleAskAiToFixStep(st, stepRes.error_message)}
+                                        style={{
+                                          fontSize: "11px",
+                                          padding: "2px 8px",
+                                          background: "#1e3a2b",
+                                          border: "1px solid #2e6040",
+                                          borderRadius: "4px",
+                                          color: "#4ade80",
+                                          cursor: "pointer",
+                                          fontWeight: 600,
+                                        }}
+                                      >
+                                        ✨ Fix with AI
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="btn-step-rerecord-inline"
+                                        onClick={() => onStartRecording?.({
+                                          url: msg.proposedPlan?.workflow?.allowed_origins?.[0] || "",
+                                          description: `Demonstrate step: ${st.name || st.action}`,
+                                        })}
+                                        style={{
+                                          fontSize: "11px",
+                                          padding: "2px 8px",
+                                          background: "rgba(255,255,255,0.08)",
+                                          border: "1px solid rgba(255,255,255,0.18)",
+                                          borderRadius: "4px",
+                                          color: "#e2e8f0",
+                                          cursor: "pointer",
+                                        }}
+                                      >
+                                        🎥 Re-record
+                                      </button>
+                                    </div>
                                   )}
                                 </div>
                               </div>
@@ -1327,6 +1607,19 @@ export const AskAIView: React.FC<Props> = ({
                             <div className="recovery-actions">
                               <button
                                 type="button"
+                                className="btn-primary btn-sm btn-ask-ai-fix"
+                                onClick={() => handleAskAiToFix(msg.id, msg.proposedPlan?.workflow, runState)}
+                                style={{
+                                  background: "linear-gradient(135deg, #059669 0%, #10b981 100%)",
+                                  color: "#ffffff",
+                                  fontWeight: 700,
+                                  boxShadow: "0 2px 8px rgba(16, 185, 129, 0.35)",
+                                }}
+                              >
+                                ✨ Ask AI to Fix
+                              </button>
+                              <button
+                                type="button"
                                 className="btn-secondary btn-sm"
                                 onClick={() => handleReviewProposedPlan(msg.proposedPlan!.workflow)}
                               >
@@ -1335,13 +1628,16 @@ export const AskAIView: React.FC<Props> = ({
                               <button
                                 type="button"
                                 className="btn-secondary btn-sm"
-                                onClick={() => onNavigate("Teach")}
+                                onClick={() => onStartRecording?.({
+                                  url: msg.proposedPlan?.workflow?.allowed_origins?.[0] || "",
+                                  description: `Re-record: ${msg.proposedPlan?.workflow?.title || "Task demonstration"}`,
+                                })}
                               >
-                                Record in Browser
+                                🎥 Re-record in Browser
                               </button>
                               <button
                                 type="button"
-                                className="btn-primary btn-sm"
+                                className="btn-secondary btn-sm"
                                 onClick={() => handleDryRun(msg.id, msg.proposedPlan!.workflow)}
                               >
                                 Retry Dry Run
@@ -1381,40 +1677,37 @@ export const AskAIView: React.FC<Props> = ({
                         <button
                           type="button"
                           className="btn-plan-approve ref-btn-primary"
-                          onClick={() => handleReviewGovernance(msg.proposedPlan!.workflow)}
+                          onClick={() => {
+                            (onWorkflowUpdated || onWorkflowGenerated)(msg.proposedPlan!.workflow);
+                            handleApproveAndRun(msg.id, msg.proposedPlan!.workflow);
+                            showWorkflowArtifact(msg.proposedPlan!.workflow, "execution");
+                          }}
                         >
-                          Review & Govern
+                          ▶ Run Workflow
                         </button>
                         <button
                           type="button"
                           className="btn-plan-edit ref-btn-secondary"
                           onClick={() => handleReviewProposedPlan(msg.proposedPlan!.workflow)}
                         >
-                          Preview & Edit
+                          🔀 Preview & Edit Plan
                         </button>
                         <button
                           type="button"
-                          className="btn-plan-edit ref-btn-secondary"
-                          onClick={() => {
-                            (onWorkflowUpdated || onWorkflowGenerated)(msg.proposedPlan!.workflow);
-                            onNavigate("My Workflows");
-                          }}
+                          className="btn-plan-govern ref-btn-secondary"
+                          onClick={() => handleReviewGovernance(msg.proposedPlan!.workflow)}
                         >
-                          Edit & Save
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-plan-record ref-btn-secondary"
-                          onClick={() => onNavigate("Teach")}
-                        >
-                          🎥 Record Instead
+                          🛡️ Review & Govern
                         </button>
                         <button
                           type="button"
                           className="btn-plan-dryrun ref-btn-subtle"
-                          onClick={() => handleDryRun(msg.id, msg.proposedPlan!.workflow)}
+                          onClick={() => {
+                            handleDryRun(msg.id, msg.proposedPlan!.workflow);
+                            showWorkflowArtifact(msg.proposedPlan!.workflow, "execution");
+                          }}
                         >
-                          Dry run
+                          ⚡ Dry run
                         </button>
                       </div>
                       <p className="ask-ai-test-note">Dry run checks the plan; it does not open the website or perform actions.</p>
@@ -1565,8 +1858,8 @@ export const AskAIView: React.FC<Props> = ({
               className="select-provider-mini"
               aria-label="Active AI provider"
             >
-              <option value="gemini">Gemini 2.5 Flash</option>
-              <option value="groq">Groq Llama 3.3</option>
+              <option value="gemini">Gemini 3 Flash</option>
+              <option value="groq">Groq GPT-OSS 120B</option>
               <option value="ollama">Ollama (Local)</option>
               <option value="openrouter">OpenRouter Auto</option>
             </select>
@@ -1661,30 +1954,71 @@ export const AskAIView: React.FC<Props> = ({
         </div>
       </div>
       </section>
-      {previewOpen && artifacts.length > 0 && <>
-        <div className="ask-ai-preview-resizer" role="separator" aria-label="Resize live preview" aria-orientation="vertical" aria-valuenow={Math.round(previewWidth)} tabIndex={0}
-          onPointerDown={(event) => { event.preventDefault(); setDraggingPreview(true); }}
-          onKeyDown={(event) => { if (event.key === "ArrowLeft") setPreviewWidth((width) => Math.min(780, width + 24)); if (event.key === "ArrowRight") setPreviewWidth((width) => Math.max(340, width - 24)); }} />
-        <AskAIPreviewPanel artifacts={artifacts} selectedId={activeArtifactId} width={previewWidth} expanded={previewExpanded}
-          onSelect={setActiveArtifactId} onResize={setPreviewWidth} onExpand={() => setPreviewExpanded((value) => !value)} onClose={() => setPreviewOpen(false)}
-          onWorkflowChange={handleWorkflowPreviewChange}
-          onOpenRun={() => onNavigate("Live Run")}
-          liveAgUiTasks={agUiTasks}
-          liveStepIndex={agUiStepIndex}
-          liveProgress={agUiProgress}
-          liveStatusText={agUiStatusText}
-          isAgUiRunning={isAgUiRunning}
-          liveInterrupt={agUiInterrupt}
-          onApproveInterrupt={async (id) => {
-            await respondToInterrupt(id, true);
-            setAgUiInterrupt(null);
-          }}
-          onDenyInterrupt={async (id) => {
-            await respondToInterrupt(id, false);
-            setAgUiInterrupt(null);
-          }}
-        />
-      </>}
+      {previewOpen && artifacts.length > 0 && (() => {
+        const activeArtifact = artifacts.find((a) => a.id === activeArtifactId) || artifacts[0];
+        const activeWorkflowDef = activeArtifact?.kind === "workflow" ? activeArtifact.workflow : activeWorkflow;
+        const matchedPlanRun = activeWorkflowDef
+          ? Object.values(planRuns).reverse().find((pr) => pr.workflowId === activeWorkflowDef.workflow_id)
+          : undefined;
+
+        return (
+          <>
+            <div className="ask-ai-preview-resizer" role="separator" aria-label="Resize live preview" aria-orientation="vertical" aria-valuenow={Math.round(previewWidth)} tabIndex={0}
+              onPointerDown={(event) => { event.preventDefault(); setDraggingPreview(true); }}
+              onKeyDown={(event) => { if (event.key === "ArrowLeft") setPreviewWidth((width) => Math.min(780, width + 24)); if (event.key === "ArrowRight") setPreviewWidth((width) => Math.max(340, width - 24)); }} />
+            <AskAIPreviewPanel
+              artifacts={artifacts}
+              selectedId={activeArtifactId}
+              width={previewWidth}
+              expanded={previewExpanded}
+              onSelect={setActiveArtifactId}
+              onResize={setPreviewWidth}
+              onExpand={() => setPreviewExpanded((value) => !value)}
+              onClose={() => setPreviewOpen(false)}
+              onWorkflowChange={handleWorkflowPreviewChange}
+              onOpenRun={() => onNavigate("Live Run")}
+              liveAgUiTasks={agUiTasks}
+              liveStepIndex={agUiStepIndex}
+              liveProgress={agUiProgress}
+              liveStatusText={agUiStatusText}
+              isAgUiRunning={isAgUiRunning}
+              liveInterrupt={agUiInterrupt}
+              onApproveInterrupt={async (id) => {
+                await respondToInterrupt(id, true);
+                setAgUiInterrupt(null);
+              }}
+              onDenyInterrupt={async (id) => {
+                await respondToInterrupt(id, false);
+                setAgUiInterrupt(null);
+              }}
+              activeApproval={activeApproval}
+              onApprovalUpdated={onApprovalUpdated}
+              activeWorkflow={activeWorkflowDef}
+              activePlanRun={matchedPlanRun}
+              initialTab={previewTab}
+              onTabChange={setPreviewTab}
+              onWorkflowSaved={(wf) => (onWorkflowUpdated || onWorkflowGenerated)(wf)}
+              onRunWorkflow={(wf, mode) => {
+                const targetMsgId = Object.keys(planRuns).reverse()[0] || messages.filter((m) => m.proposedPlan).slice(-1)[0]?.id || "preview";
+                if (mode === "dry_run") {
+                  handleDryRun(targetMsgId, wf);
+                } else {
+                  handleApproveAndRun(targetMsgId, wf);
+                }
+              }}
+              onStopExecution={() => {
+                const targetMsgId = Object.keys(planRuns).reverse()[0] || "";
+                handleCancelRun(targetMsgId);
+              }}
+              onConfirmStep={(runId, grant) => {
+                const entry = Object.entries(planRuns).find(([_, pr]) => pr.runId === runId);
+                const msgId = entry ? entry[0] : "";
+                handleConfirmStep(msgId, runId, grant);
+              }}
+            />
+          </>
+        );
+      })()}
       </div>
     </div>
   );

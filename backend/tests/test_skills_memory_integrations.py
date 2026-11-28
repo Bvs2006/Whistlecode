@@ -116,8 +116,7 @@ def test_integration_credential_vault_precedence_and_masking(monkeypatch):
     assert groq_reverted.masked_credential == "gsk_••••9999"
 
 
-@pytest.mark.asyncio
-async def test_ai_router_ordered_fallback_chain(monkeypatch):
+def test_ai_router_ordered_fallback_chain(monkeypatch):
     """Verifies ordered fallback chain: Gemini -> Groq -> OpenRouter -> Ollama."""
     from backend.app.integrations.ai_providers import AIProviderRouter, OpenRouterProvider
 

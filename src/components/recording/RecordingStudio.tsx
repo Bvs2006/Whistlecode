@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { api } from "../../api/client";
 import { ClarificationModal } from "./ClarificationModal";
 import type { RecordingSession, WorkflowDefinition, ClarificationQuestion } from "../../types";
+import { Globe, Radio, Square, Sparkles, AlertCircle, RotateCcw, ExternalLink } from "lucide-react";
 
 type Props = {
   onWorkflowGenerated: (wf: WorkflowDefinition) => void;
@@ -173,149 +174,499 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
   };
 
   return (
-    <div className="card-panel">
-      <div className="panel-header-row">
+    <div
+      style={{
+        backgroundColor: "#101312",
+        color: "#F4F6F2",
+        minHeight: "100%",
+        padding: "28px 32px 56px",
+        maxWidth: 980,
+        margin: "0 auto",
+        width: "100%",
+        boxSizing: "border-box",
+      }}
+    >
+      {/* Header */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 16,
+          flexWrap: "wrap",
+          marginBottom: 24,
+        }}
+      >
         <div>
-          <h2>Teach a task</h2>
-          <p className="subtitle">
-            Record a real task on the website you choose. WhistleCode captures the browser actions and turns them into an editable workflow for you to review.
+          <h2 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: "#F4F6F2", letterSpacing: "-0.4px" }}>
+            Teach a task
+          </h2>
+          <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "#929C95", lineHeight: 1.5, maxWidth: 620 }}>
+            Record a real task on a website. WhistleCode captures the actions and turns them into an editable workflow.
           </p>
         </div>
-        <div className={`status-pill ${isRecording ? "live" : "idle"}`}>
-          <span className="dot" />
-          {isRecording ? "Recording · browser window open" : currentSession?.status === "stopped" ? "Ready to review" : "Ready to record"}
+
+        <div
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "6px 12px",
+            borderRadius: 20,
+            backgroundColor: isRecording ? "rgba(248, 113, 113, 0.12)" : "#191F1C",
+            border: `1px solid ${isRecording ? "#F87171" : "#303A34"}`,
+            color: isRecording ? "#F87171" : currentSession?.status === "stopped" ? "#C5F467" : "#929C95",
+            fontSize: 12,
+            fontWeight: 600,
+          }}
+        >
+          <span
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: "50%",
+              backgroundColor: isRecording ? "#F87171" : currentSession?.status === "stopped" ? "#C5F467" : "#4ADE80",
+            }}
+          />
+          {isRecording ? "Recording · browser open" : currentSession?.status === "stopped" ? "Ready to review" : "Ready to record"}
         </div>
       </div>
 
-      <ol className="recording-guide" aria-label="How to record a task">
-        <li><span>1</span><div><strong>Choose a real website</strong><small>Enter the page where the task starts and describe the result you want.</small></div></li>
-        <li><span>2</span><div><strong>Record your task</strong><small>Use the separate browser window to perform the task, then return here and stop recording.</small></div></li>
-        <li><span>3</span><div><strong>Review before running</strong><small>Inspect the captured steps, edit the workflow, then approve its website scope and permissions.</small></div></li>
-      </ol>
-
-      <div className="recording-reuse-note">
-        <span aria-hidden="true">↻</span>
-        <p><strong>Make it reusable.</strong> Record a browser, Docs, or PowerPoint task once, review and save its workflow, then ask for that saved task again in Ask AI. Every run still follows its saved website scope and approval rules.</p>
-      </div>
-
-      {error && <div className="error-banner">⚠️ {error}</div>}
-
-      {/* ACTIVE OBSERVER METADATA BANNER */}
-      <div className="observer-scope-banner">
-        <div className="banner-item">
-          <span className="label">Website scope:</span>
-          <strong>{currentSession?.target_url || targetUrl || "Choose a website above"}</strong>
-        </div>
-        <div className="banner-item">
-          <span className="label">Captured steps:</span>
-          <span>{currentSession?.events?.length || 0}{isRecording ? " · updating live" : ""}</span>
-        </div>
-        <div className="banner-item">
-          <span className="label">Capture Permissions:</span>
-          <span className="pill pill-origin">Clicks: {captureClicks ? "✓" : "✗"}</span>
-          <span className="pill pill-origin">Keys: {captureKeyboard ? "✓" : "✗"}</span>
-          <span className="pill pill-origin">Screenshots: {captureScreenshots ? "✓" : "✗"}</span>
-        </div>
-      </div>
-
-      <div className="recording-form-grid">
-        <div className="input-group">
-            <label>Website where the task starts</label>
-          <input
-            type="text"
-            value={targetUrl}
-            placeholder="https://your-website.com"
-            onChange={(e) => setTargetUrl(e.target.value)}
-            disabled={isRecording}
-          />
-        </div>
-        <div className="input-group">
-            <label>Describe the work you want to demonstrate</label>
-          <textarea
-            value={taskDesc}
-            onChange={(e) => setTaskDesc(e.target.value)}
-            placeholder="Example: Search for Acme in the CRM, open the first matching account, and export its latest activity."
-            rows={3}
-            disabled={isRecording}
-          />
-        </div>
-      </div>
-
-      {/* PERMISSIONS TOGGLES */}
-      <div className="permissions-bar">
-        <label className="checkbox-pill">
-          <input
-            type="checkbox"
-            checked={captureScreenshots}
-            onChange={(e) => setCaptureScreenshots(e.target.checked)}
-            disabled={isRecording}
-          />
-          <span>Capture Visual Screenshots</span>
-        </label>
-        <label className="checkbox-pill">
-          <input
-            type="checkbox"
-            checked={captureClicks}
-            onChange={(e) => setCaptureClicks(e.target.checked)}
-            disabled={isRecording}
-          />
-          <span>Capture Permitted Clicks</span>
-        </label>
-        <label className="checkbox-pill">
-          <input
-            type="checkbox"
-            checked={captureKeyboard}
-            onChange={(e) => setCaptureKeyboard(e.target.checked)}
-            disabled={isRecording}
-          />
-          <span>Capture Keyboard Actions</span>
-        </label>
-      </div>
-
-      <div className="button-row">
-        {!isRecording ? (
-          <button
-            className="btn btn-primary"
-            onClick={handleStart}
-            disabled={loading}
+      {/* Compact 3-Step Guide */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+          gap: 12,
+          marginBottom: 20,
+        }}
+      >
+        {[
+          { num: "1", title: "Choose a website", desc: "Enter the starting URL and describe the task." },
+          { num: "2", title: "Record your task", desc: "Perform the steps in the browser window, then stop." },
+          { num: "3", title: "Review & approve", desc: "Inspect captured steps and approve permissions." },
+        ].map((step) => (
+          <div
+            key={step.num}
+            style={{
+              backgroundColor: "#191F1C",
+              border: "1px solid #303A34",
+              borderRadius: 10,
+              padding: "14px 16px",
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 12,
+            }}
           >
-            <span aria-hidden="true">⏺</span> Record this task
-          </button>
-        ) : (
-          <button
-            className="btn btn-danger"
-            onClick={handleStop}
-            disabled={loading}
-          >
-            <span aria-hidden="true">■</span> Stop recording
-          </button>
-        )}
-
-        {currentSession && !isRecording && currentSession.events?.length > 0 && (
-          <button
-            className="btn btn-accent"
-            onClick={handleDirectSynthesize}
-            disabled={loading}
-          >
-            ✦ Review {currentSession.events.length} captured steps
-          </button>
-        )}
+            <span
+              style={{
+                width: 24,
+                height: 24,
+                borderRadius: 6,
+                backgroundColor: "rgba(197, 244, 103, 0.12)",
+                border: "1px solid rgba(197, 244, 103, 0.3)",
+                color: "#C5F467",
+                fontSize: 12,
+                fontWeight: 700,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              {step.num}
+            </span>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "#F4F6F2", marginBottom: 3 }}>
+                {step.title}
+              </div>
+              <div style={{ fontSize: 12, color: "#929C95", lineHeight: 1.4 }}>
+                {step.desc}
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
 
-      {/* CAPTURED EVENT STREAM WITH SCREENSHOTS & ACCESSIBLE UI */}
-      <div className="events-stream-card">
-        <div className="events-card-header">
-          <div>
-            <h3>Captured website actions ({currentSession?.events?.length || 0})</h3>
-            <p className="field-hint">
-          These are the actions captured on the selected website. Sensitive values are masked or left out of the workflow draft.
-            </p>
+      {error && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            padding: "12px 16px",
+            borderRadius: 10,
+            backgroundColor: "rgba(248, 113, 113, 0.1)",
+            border: "1px solid rgba(248, 113, 113, 0.4)",
+            color: "#F87171",
+            fontSize: 13,
+            marginBottom: 20,
+          }}
+          role="alert"
+        >
+          <AlertCircle size={16} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {isRecording && (
+        <div
+          style={{
+            backgroundColor: "#111612",
+            border: "1px solid #C5F467",
+            borderRadius: 12,
+            padding: "14px 18px",
+            marginBottom: 20,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 12,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: "50%",
+                backgroundColor: "#F87171",
+                boxShadow: "0 0 10px #F87171",
+                flexShrink: 0,
+              }}
+            />
+            <div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: "#C5F467" }}>
+                Google Chrome for Testing window is open & recording
+              </div>
+              <div style={{ fontSize: 12.5, color: "#CBD5E1", marginTop: 2 }}>
+                Perform your task (clicks, typing, navigations) inside the popped-up Chrome for Testing window. WhistleCode captures each action live. If it opened behind this screen, click <strong>"Bring browser to front"</strong> or press <strong>Alt + Tab</strong>.
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await api.focusRecording();
+              } catch (e) {
+                console.error(e);
+              }
+            }}
+            style={{
+              padding: "8px 14px",
+              borderRadius: 6,
+              backgroundColor: "rgba(197, 244, 103, 0.15)",
+              border: "1px solid #C5F467",
+              color: "#C5F467",
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            <ExternalLink size={14} />
+            <span>Bring browser to front</span>
+          </button>
+        </div>
+      )}
+
+      {/* Main Setup Card */}
+      <div
+        style={{
+          backgroundColor: "#191F1C",
+          border: "1px solid #303A34",
+          borderRadius: 14,
+          padding: "22px 24px",
+          marginBottom: 20,
+        }}
+      >
+        {/* Subtle Scope Meta Row */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 12,
+            paddingBottom: 16,
+            marginBottom: 18,
+            borderBottom: "1px solid #252D28",
+            fontSize: 12,
+            color: "#929C95",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Globe size={14} color="#C5F467" />
+            <span>Scope:</span>
+            <strong style={{ color: "#F4F6F2", fontWeight: 600 }}>
+              {currentSession?.target_url || targetUrl || "No website selected"}
+            </strong>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <span>
+              Steps: <strong style={{ color: "#F4F6F2" }}>{currentSession?.events?.length || 0}</strong>
+              {isRecording ? " · live" : ""}
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#929C95" }}>
+              <RotateCcw size={12} color="#C5F467" /> Reusable in Ask AI
+            </span>
           </div>
         </div>
 
+        {/* Inputs */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+            gap: 18,
+            marginBottom: 18,
+          }}
+        >
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: 12.5,
+                fontWeight: 600,
+                color: "#F4F6F2",
+                marginBottom: 8,
+              }}
+            >
+              Website where the task starts
+            </label>
+            <input
+              type="text"
+              value={targetUrl}
+              placeholder="https://your-website.com"
+              onChange={(e) => setTargetUrl(e.target.value)}
+              disabled={isRecording}
+              style={{
+                width: "100%",
+                padding: "10px 14px",
+                fontSize: 13.5,
+                backgroundColor: "#141816",
+                border: "1px solid #303A34",
+                borderRadius: 8,
+                color: "#F4F6F2",
+                boxSizing: "border-box",
+              }}
+            />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: 12.5,
+                fontWeight: 600,
+                color: "#F4F6F2",
+                marginBottom: 8,
+              }}
+            >
+              Describe the work you want to demonstrate
+            </label>
+            <textarea
+              value={taskDesc}
+              onChange={(e) => setTaskDesc(e.target.value)}
+              placeholder="Example: Search for Acme in the CRM, open the first matching account, and export its latest activity."
+              rows={2}
+              disabled={isRecording}
+              style={{
+                width: "100%",
+                padding: "10px 14px",
+                fontSize: 13.5,
+                backgroundColor: "#141816",
+                border: "1px solid #303A34",
+                borderRadius: 8,
+                color: "#F4F6F2",
+                resize: "vertical",
+                boxSizing: "border-box",
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Permissions & Primary Action Row */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 14,
+            paddingTop: 16,
+            borderTop: "1px solid #252D28",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+            {[
+              { label: "Screenshots", checked: captureScreenshots, setter: setCaptureScreenshots },
+              { label: "Clicks", checked: captureClicks, setter: setCaptureClicks },
+              { label: "Keyboard", checked: captureKeyboard, setter: setCaptureKeyboard },
+            ].map((perm) => (
+              <label
+                key={perm.label}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  fontSize: 12.5,
+                  color: perm.checked ? "#F4F6F2" : "#929C95",
+                  cursor: isRecording ? "not-allowed" : "pointer",
+                  userSelect: "none",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={perm.checked}
+                  onChange={(e) => perm.setter(e.target.checked)}
+                  disabled={isRecording}
+                  style={{ accentColor: "#C5F467", width: 15, height: 15, cursor: "pointer" }}
+                />
+                <span>{perm.label}</span>
+              </label>
+            ))}
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {!isRecording ? (
+              <button
+                type="button"
+                onClick={handleStart}
+                disabled={loading}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "10px 20px",
+                  borderRadius: 8,
+                  backgroundColor: "#C5F467",
+                  color: "#101312",
+                  border: "none",
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  cursor: loading ? "not-allowed" : "pointer",
+                  opacity: loading ? 0.6 : 1,
+                }}
+              >
+                <Radio size={15} />
+                <span>Record this task</span>
+              </button>
+            ) : (
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await api.focusRecording();
+                    } catch (e) {
+                      console.error(e);
+                    }
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "10px 18px",
+                    borderRadius: 8,
+                    backgroundColor: "#C5F467",
+                    color: "#101312",
+                    border: "none",
+                    fontSize: 13.5,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                  title="Bring the Chrome for Testing window to the front"
+                >
+                  <ExternalLink size={15} />
+                  <span>Bring browser to front</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleStop}
+                  disabled={loading}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "10px 20px",
+                    borderRadius: 8,
+                    backgroundColor: "#F87171",
+                    color: "#101312",
+                    border: "none",
+                    fontSize: 13.5,
+                    fontWeight: 700,
+                    cursor: loading ? "not-allowed" : "pointer",
+                  }}
+                >
+                  <Square size={14} />
+                  <span>Stop recording</span>
+                </button>
+              </div>
+            )}
+
+            {currentSession && !isRecording && currentSession.events?.length > 0 && (
+              <button
+                type="button"
+                onClick={handleDirectSynthesize}
+                disabled={loading}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "10px 18px",
+                  borderRadius: 8,
+                  backgroundColor: "#212925",
+                  color: "#C5F467",
+                  border: "1px solid #C5F467",
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  cursor: loading ? "not-allowed" : "pointer",
+                }}
+              >
+                <Sparkles size={15} />
+                <span>Review {currentSession.events.length} steps</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Captured Actions Section */}
+      <div
+        style={{
+          backgroundColor: "#191F1C",
+          border: "1px solid #303A34",
+          borderRadius: 14,
+          padding: "20px 24px",
+        }}
+      >
+        <div style={{ marginBottom: 14 }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#F4F6F2" }}>
+            Captured website actions ({currentSession?.events?.length || 0})
+          </h3>
+          <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#929C95" }}>
+            Sensitive values are masked or left out of the workflow draft.
+          </p>
+        </div>
+
         {(!currentSession || currentSession.events.length === 0) ? (
-          <div className="empty-state">
-          No website actions yet. Enter a real website and task above, then start recording.
+          <div
+            style={{
+              padding: "28px 20px",
+              borderRadius: 10,
+              backgroundColor: "#141816",
+              border: "1px dashed #303A34",
+              textAlign: "center",
+              color: "#929C95",
+              fontSize: 13,
+            }}
+          >
+            No website actions yet. Enter a website and task above, then start recording.
           </div>
         ) : (
           <div className="events-table-wrapper">

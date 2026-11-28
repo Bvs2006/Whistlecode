@@ -46,7 +46,7 @@ class BaseAIProvider(ABC):
 class GeminiProvider(BaseAIProvider):
     """Google Gemini AI Provider using direct REST API."""
 
-    def __init__(self, api_key: Optional[str] = None, model: str = "gemini-2.5-flash"):
+    def __init__(self, api_key: Optional[str] = None, model: str = "gemini-3-flash-preview"):
         super().__init__("Google Gemini")
         self.model = model
         self._explicit_key = api_key
@@ -132,9 +132,9 @@ class GeminiProvider(BaseAIProvider):
                 "parts": [{"text": system_instruction}]
             }
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
         async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.post(url, json=body)
+            resp = await client.post(url, headers={"x-goog-api-key": key}, json=body)
             resp.raise_for_status()
             data = resp.json()
             candidates = data.get("candidates", [])
@@ -164,9 +164,9 @@ class GeminiProvider(BaseAIProvider):
                 "parts": [{"text": system_instruction}]
             }
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:streamGenerateContent?key={key}&alt=sse"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:streamGenerateContent?alt=sse"
         async with httpx.AsyncClient(timeout=60.0) as client:
-            async with client.stream("POST", url, json=body) as response:
+            async with client.stream("POST", url, headers={"x-goog-api-key": key}, json=body) as response:
                 response.raise_for_status()
                 async for line in response.aiter_lines():
                     if not line or not line.startswith("data: "):
@@ -190,7 +190,7 @@ class GeminiProvider(BaseAIProvider):
 class GroqProvider(BaseAIProvider):
     """Groq Provider for ultra-fast fallback inference."""
 
-    def __init__(self, api_key: Optional[str] = None, model: str = "llama-3.3-70b-versatile"):
+    def __init__(self, api_key: Optional[str] = None, model: str = "openai/gpt-oss-120b"):
         super().__init__("Groq")
         self.model = model
         self._explicit_key = api_key

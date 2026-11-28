@@ -58,8 +58,10 @@ class TargetDescriptor(BaseModel):
     name: Optional[str] = None
     test_id: Optional[str] = None
     label: Optional[str] = None
+    placeholder: Optional[str] = None
     text: Optional[str] = None
     css_fallback: Optional[str] = None
+    attributes: Dict[str, str] = Field(default_factory=dict)
     context: Optional[TargetContext] = None
     bounding_box: Optional[Dict[str, float]] = None
     active_window: Optional[str] = None
@@ -78,6 +80,8 @@ class TargetDescriptor(BaseModel):
             ranked.append(TargetCandidate(strategy="role_name", value={"role": self.role, "name": self.text}, confidence=0.88))
         if self.label:
             ranked.append(TargetCandidate(strategy="label", value=self.label, confidence=0.85))
+        if self.placeholder:
+            ranked.append(TargetCandidate(strategy="placeholder", value=self.placeholder, confidence=0.83))
         if self.text:
             ranked.append(TargetCandidate(strategy="text", value=self.text, confidence=0.80))
         if self.css_fallback:

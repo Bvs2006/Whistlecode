@@ -4,6 +4,10 @@ export type NavItem = {
 };
 
 export type AppSection =
+  | "Home"
+  | "Create"
+  | "Projects"
+  | "Workflows"
   | "Overview"
   | "Workspace"
   | "Ask AI"

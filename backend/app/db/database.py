@@ -29,7 +29,8 @@ def init_db():
         task_description TEXT,
         status TEXT NOT NULL,
         target_url TEXT,
-        retention_until TEXT
+        retention_until TEXT,
+        user_id TEXT NOT NULL DEFAULT 'default_user'
     );
 
     CREATE TABLE IF NOT EXISTS events (
@@ -245,6 +246,11 @@ def init_db():
         created_at TEXT NOT NULL
     );
     """)
+
+    try:
+        cursor.execute("ALTER TABLE recordings ADD COLUMN user_id TEXT NOT NULL DEFAULT 'default_user'")
+    except sqlite3.OperationalError:
+        pass
 
     conn.commit()
     conn.close()

@@ -70,13 +70,21 @@
       rect = { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) };
     } catch (e) {}
 
+    const safeAttrs = {};
+    for (const attr of ['name', 'type', 'href', 'aria-label', 'autocomplete']) {
+      const val = el.getAttribute(attr);
+      if (val) safeAttrs[attr] = val.slice(0, 120);
+    }
+
     return {
       role: getElementRole(el),
       name: getElementAccessibleName(el),
       test_id: getElementTestId(el),
       label: el.id ? (document.querySelector(`label[for="${el.id}"]`)?.innerText.trim() || null) : null,
+      placeholder: el.getAttribute('placeholder') ? el.getAttribute('placeholder').trim() : null,
       text: el.innerText ? el.innerText.slice(0, 60).trim() : null,
       css_fallback: getCssFallback(el),
+      attributes: safeAttrs,
       bounding_box: rect,
       active_window: document.title || window.location.hostname,
       context: {
@@ -87,8 +95,18 @@
     };
   }
 
+  function isSensitiveField(el) {
+    if (!el || el.tagName !== 'INPUT') return false;
+    const type = (el.getAttribute('type') || '').toLowerCase();
+    if (type === 'password') return true;
+    const ac = (el.getAttribute('autocomplete') || '').toLowerCase();
+    if (ac.startsWith('cc-') || ac === 'current-password' || ac === 'new-password' || ac === 'one-time-code') return true;
+    const hint = `${el.name || ''} ${el.id || ''} ${el.getAttribute('placeholder') || ''} ${el.getAttribute('aria-label') || ''}`.toLowerCase();
+    return /\b(password|passwd|pwd|cvv|cvc|card|credit|ssn|secret|token|pin|otp|api_key)\b/.test(hint);
+  }
+
   function emit(type, el, value = null, meta = {}) {
-    const isPassword = el && el.tagName === 'INPUT' && (el.getAttribute('type') || '').toLowerCase() === 'password';
+    const isPassword = isSensitiveField(el);
     const target = extractTargetDescriptor(el);
 
     const event = {
@@ -120,16 +138,37 @@
     });
   }, true);
 
-  // Intercept change / input
+  // Intercept change / input / select
   document.addEventListener('change', (e) => {
     if (window.__whistleCodeCaptureKeyboard === false) return;
     const el = e.target;
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) {
+    if (el.tagName === 'SELECT') {
+      const selectedOption = el.options && el.selectedIndex >= 0 ? el.options[el.selectedIndex] : null;
+      emit('select', el, el.value, {
+        selected_text: selectedOption ? selectedOption.text.trim() : el.value
+      });
+    } else if (['INPUT', 'TEXTAREA'].includes(el.tagName)) {
       let val = el.value;
-      if (el.type === 'checkbox') val = el.checked ? 'true' : 'false';
-      emit('input', el, val);
+      let evType = 'input';
+      if (el.type === 'checkbox') {
+        evType = el.checked ? 'check' : 'uncheck';
+        val = el.checked ? 'true' : 'false';
+      }
+      emit(evType, el, val);
     }
   }, true);
+
+  // Intercept relevant scrolling (debounced)
+  let scrollTimer = null;
+  window.addEventListener('scroll', () => {
+    if (scrollTimer) clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      emit('scroll', document.documentElement, `${Math.round(window.scrollX)},${Math.round(window.scrollY)}`, {
+        scroll_x: Math.round(window.scrollX),
+        scroll_y: Math.round(window.scrollY)
+      });
+    }, 600);
+  }, { passive: true });
 
   // Intercept keyboard Enter / Tab / Escape on inputs
   document.addEventListener('keydown', (e) => {

@@ -36,7 +36,7 @@ class WorkflowSynthesizer:
         step_idx = 1
         goal = session.task_description.lower()
         ranking_is_explicit = bool(re.search(r"\b(highest rated|best rated|rating|stars?|cheapest|lowest price|budget|price range|nearest|closest|distance|exact (?:item|product|name))\b", goal))
-        synthesized_event_types = {EventType.NAVIGATE, EventType.INPUT, EventType.CLICK, EventType.SUBMIT}
+        synthesized_event_types = {EventType.NAVIGATE, EventType.INPUT, EventType.SELECT, EventType.CHECK, EventType.UNCHECK, EventType.CLICK, EventType.SUBMIT}
 
         for evt in session.events:
             # Keep question IDs aligned with the exact step sequence generated below.
@@ -184,6 +184,48 @@ class WorkflowSynthesizer:
                     )]
                 )
                 steps.append(step)
+                step_idx += 1
+
+            elif evt.type == EventType.SELECT:
+                target_name = (evt.target.name or evt.target.test_id or evt.target.label or f"select_{step_idx}").lower() if evt.target else f"select_{step_idx}"
+                clean_param_name = re.sub(r'[^a-zA-Z0-9_]', '_', target_name).strip('_') or f"select_{step_idx}"
+                step_val = f"{{{{{clean_param_name}}}}}"
+                if clean_param_name not in param_names_seen:
+                    parameters.append(ParameterDefinition(
+                        name=clean_param_name,
+                        type="string",
+                        description=f"Option selected for {target_name}",
+                        default_value=evt.value or "",
+                        required=True
+                    ))
+                    param_names_seen.add(clean_param_name)
+                steps.append(Step(
+                    id=step_id,
+                    name=f"Select {clean_param_name}",
+                    action=ActionType.SELECT,
+                    target=evt.target,
+                    args={"value": step_val},
+                    risk=RiskLevel.LOW,
+                    idempotent=True,
+                    screenshot=screenshot_data,
+                    active_window=active_win,
+                ))
+                step_idx += 1
+
+            elif evt.type in (EventType.CHECK, EventType.UNCHECK):
+                target_label = (evt.target.name or evt.target.label or evt.target.test_id or "checkbox") if evt.target else "checkbox"
+                action = ActionType.CHECK if evt.type == EventType.CHECK else ActionType.UNCHECK
+                steps.append(Step(
+                    id=step_id,
+                    name=f"{'Check' if action == ActionType.CHECK else 'Uncheck'} {target_label}",
+                    action=action,
+                    target=evt.target,
+                    args={},
+                    risk=RiskLevel.LOW,
+                    idempotent=True,
+                    screenshot=screenshot_data,
+                    active_window=active_win,
+                ))
                 step_idx += 1
 
             elif evt.type == EventType.CLICK:

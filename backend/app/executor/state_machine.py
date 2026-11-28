@@ -23,6 +23,8 @@ from ..drivers.base import BaseDriver, DriverHealth
 def serialize_workflow_runs(method):
     @wraps(method)
     async def locked(self, *args, **kwargs):
+        if getattr(self, "_execution_lock", None) is None:
+            self._execution_lock = asyncio.Lock()
         async with self._execution_lock:
             return await method(self, *args, **kwargs)
     return locked
@@ -47,7 +49,7 @@ class WorkflowExecutor:
         self._stop_requested: bool = False
         self._pending_confirmation_event: Optional[asyncio.Event] = None
         self._confirmation_granted: bool = False
-        self._execution_lock = asyncio.Lock()
+        self._execution_lock: Optional[asyncio.Lock] = None
         self.pending_confirmation: Optional[Dict[str, Any]] = None
 
     @property

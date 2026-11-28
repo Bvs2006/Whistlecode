@@ -58,6 +58,25 @@ export async function startIntegrationOAuth(integId: string): Promise<string> {
   return data.authorization_url;
 }
 
+export interface NangoSessionResult {
+  token: string;
+  connection_id: string;
+  provider_config_key: string;
+  expires_at?: string;
+  connect_url?: string;
+  connect_link?: string;
+}
+
+export async function createNangoSession(integId: string, userId: string = "default_user"): Promise<NangoSessionResult> {
+  const res = await fetch(`${API_BASE}/api/integrations/${integId}/nango/session`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: userId }),
+  });
+  if (!res.ok) throw new Error(await readError(res, "Failed to initialize Nango Connect session"));
+  return res.json();
+}
+
 export async function disconnectIntegration(integId: string): Promise<IntegrationDefinition> {
   const res = await fetch(`${API_BASE}/api/integrations/${integId}/disconnect`, {
     method: "POST",

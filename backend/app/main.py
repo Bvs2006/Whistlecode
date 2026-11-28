@@ -7,7 +7,17 @@ import uuid
 import datetime
 from pathlib import Path
 from typing import Dict, Any, Optional, List, Literal
-from fastapi import FastAPI, HTTPException, Query, BackgroundTasks
+
+try:
+    from dotenv import load_dotenv
+    _root_env = Path(__file__).resolve().parent.parent.parent / ".env"
+    if _root_env.exists():
+        load_dotenv(_root_env)
+    else:
+        load_dotenv()
+except Exception:
+    pass
+from fastapi import FastAPI, HTTPException, Query, BackgroundTasks, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -152,7 +162,7 @@ async def start_recording(req: StartRecordingRequest):
                 await recorder_instance.stop_session()
             except Exception:
                 pass
-        raise HTTPException(status_code=500, detail="Recording could not be started. Check the website address and try again.") from e
+        raise HTTPException(status_code=500, detail=f"Recording could not be started: {e}") from e
 
 @app.get("/api/recordings/current")
 async def get_current_recording():
@@ -187,10 +197,172 @@ async def resume_recording():
     return {"status": "recording", "session": session}
 
 
+@app.post("/api/recordings/focus")
+async def focus_recording():
+    """Forces the recording browser window to the OS foreground."""
+    success = recorder_instance._bring_os_window_to_front()
+    return {"focused": success}
+
+
+class UpdateRecordingRequest(BaseModel):
+    task_description: str
+    user_id: str = "default_user"
+
+
+@app.get("/api/recordings")
+async def list_recordings(user_id: str = "default_user"):
+    conn = get_db_connection()
+    try:
+        rows = conn.execute(
+            "SELECT id, created_at, task_description, status, target_url, user_id "
+            "FROM recordings WHERE user_id = ? OR user_id IS NULL ORDER BY created_at DESC",
+            (user_id,),
+        ).fetchall()
+        items = []
+        for r in rows:
+            ev_count = conn.execute("SELECT COUNT(*) FROM events WHERE recording_id = ?", (r["id"],)).fetchone()[0]
+            items.append({
+                "id": r["id"],
+                "created_at": r["created_at"],
+                "task_description": r["task_description"],
+                "status": r["status"],
+                "target_url": r["target_url"],
+                "user_id": r["user_id"] or "default_user",
+                "event_count": ev_count,
+            })
+        return {"recordings": items}
+    finally:
+        conn.close()
+
+
+@app.get("/api/recordings/{recording_id}")
+async def get_recording(recording_id: str, user_id: str = "default_user"):
+    conn = get_db_connection()
+    try:
+        rec = conn.execute("SELECT * FROM recordings WHERE id = ?", (recording_id,)).fetchone()
+        if not rec:
+            raise HTTPException(status_code=404, detail="Recording not found")
+        owner = rec["user_id"] if "user_id" in rec.keys() and rec["user_id"] else "default_user"
+        if owner != user_id:
+            raise HTTPException(status_code=403, detail="Not authorized to access this recording")
+        rows = conn.execute("SELECT * FROM events WHERE recording_id = ? ORDER BY ts ASC", (recording_id,)).fetchall()
+        events = []
+        for r in rows:
+            events.append({
+                "id": r["id"],
+                "recording_id": r["recording_id"],
+                "timestamp": r["ts"],
+                "type": r["type"],
+                "url": r["url"],
+                "target": json.loads(r["target_json"]) if r["target_json"] else None,
+                "value": r["value_masked"],
+                "is_masked": "[MASKED_SECRET]" in (r["value_masked"] or ""),
+                "metadata": json.loads(r["metadata_json"]) if r["metadata_json"] else {},
+            })
+        return {
+            "recording": {
+                "id": rec["id"],
+                "created_at": rec["created_at"],
+                "task_description": rec["task_description"],
+                "status": rec["status"],
+                "target_url": rec["target_url"],
+                "user_id": owner,
+                "events": events,
+            }
+        }
+    finally:
+        conn.close()
+
+
+@app.patch("/api/recordings/{recording_id}")
+async def update_recording(recording_id: str, req: UpdateRecordingRequest):
+    if not req.task_description.strip():
+        raise HTTPException(status_code=422, detail="Recording name/description cannot be empty.")
+    conn = get_db_connection()
+    try:
+        rec = conn.execute("SELECT * FROM recordings WHERE id = ?", (recording_id,)).fetchone()
+        if not rec:
+            raise HTTPException(status_code=404, detail="Recording not found")
+        owner = rec["user_id"] if "user_id" in rec.keys() and rec["user_id"] else "default_user"
+        if owner != req.user_id:
+            raise HTTPException(status_code=403, detail="Not authorized to modify this recording")
+        conn.execute(
+            "UPDATE recordings SET task_description = ? WHERE id = ?",
+            (req.task_description.strip(), recording_id),
+        )
+        conn.commit()
+        return {"status": "updated", "id": recording_id, "task_description": req.task_description.strip()}
+    finally:
+        conn.close()
+
+
+@app.delete("/api/recordings/{recording_id}")
+async def delete_recording(recording_id: str, user_id: str = "default_user"):
+    conn = get_db_connection()
+    try:
+        rec = conn.execute("SELECT * FROM recordings WHERE id = ?", (recording_id,)).fetchone()
+        if not rec:
+            raise HTTPException(status_code=404, detail="Recording not found")
+        owner = rec["user_id"] if "user_id" in rec.keys() and rec["user_id"] else "default_user"
+        if owner != user_id:
+            raise HTTPException(status_code=403, detail="Not authorized to delete this recording")
+        conn.execute("DELETE FROM events WHERE recording_id = ?", (recording_id,))
+        conn.execute("DELETE FROM recordings WHERE id = ?", (recording_id,))
+        conn.commit()
+        return {"status": "deleted", "id": recording_id}
+    finally:
+        conn.close()
+
+
 # DESKTOP OBSERVER ENDPOINTS
+@app.get("/api/desktop/windows")
+async def list_desktop_windows():
+    return {"windows": desktop_observer_instance.list_open_windows()}
+
+
 @app.get("/api/desktop/active_window")
 async def get_desktop_active_window():
     return desktop_observer_instance.get_active_window_info()
+
+
+class DesktopStartRequest(BaseModel):
+    app_name: str
+    task_description: str
+
+
+@app.post("/api/desktop/start")
+async def start_desktop_observation(req: DesktopStartRequest):
+    if not req.task_description.strip():
+        raise HTTPException(status_code=422, detail="Describe the desktop task before recording.")
+    if desktop_observer_instance.get_state() in ("recording", "paused"):
+        desktop_observer_instance.stop_observation()
+    session = desktop_observer_instance.start_observation(
+        task_name=req.app_name.strip() or "Desktop App",
+        desired_outcome=req.task_description.strip(),
+        target_scope=f"desktop://{req.app_name.strip() or 'active_window'}",
+    )
+    return {"status": "recording", "session": session}
+
+
+@app.get("/api/desktop/current")
+async def get_current_desktop_observation():
+    return {
+        "status": desktop_observer_instance.get_state(),
+        "session": desktop_observer_instance.active_session,
+        "active_window": desktop_observer_instance.get_active_window_info(),
+    }
+
+
+@app.post("/api/desktop/pause")
+async def pause_desktop_observation():
+    state = desktop_observer_instance.pause_observation()
+    return {"status": state, "session": desktop_observer_instance.active_session}
+
+
+@app.post("/api/desktop/resume")
+async def resume_desktop_observation():
+    state = desktop_observer_instance.resume_observation()
+    return {"status": state, "session": desktop_observer_instance.active_session}
 
 class DesktopObserveRequest(BaseModel):
     event_type: str = "click"
@@ -426,6 +598,61 @@ class ConversationRequest(BaseModel):
     attachments: List[Dict[str, str]] = Field(default_factory=list)
     provider: Optional[str] = None
 
+@app.post("/api/ask-ai/stream")
+async def stream_ask_ai_endpoint(req: ConversationRequest):
+    from .ag_ui.ask_ai_orchestrator import stream_ask_ai
+    message = req.message.strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="Write a message to continue.")
+    active_wf_dict = req.active_workflow.model_dump() if req.active_workflow else None
+    return StreamingResponse(
+        stream_ask_ai(
+            message=message,
+            history=req.history,
+            active_workflow=active_wf_dict,
+            attachments=req.attachments,
+            provider=req.provider,
+        ),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+def _get_smart_conversational_response(query: str, workflow_context: Optional[dict] = None) -> str:
+    q = query.lower().strip()
+    if any(q == greet or q.startswith(greet + " ") or q.startswith(greet + "!") or q.startswith(greet + ",") for greet in ["hi", "hello", "hey", "good morning", "good evening", "greetings"]):
+        return (
+            "Hello! I am your **WhistleCode Assistant**.\n\n"
+            "I help you automate desktop, browser, and enterprise workflows without repetitive manual work. Here is what you can do:\n\n"
+            "- **Teach a Task (Record Once)**: Click **Record Demonstration** in the sidebar to capture your actions on any website or desktop app.\n"
+            "- **Workflow Templates**: Choose ready-to-run automation recipes (Invoices, Lead Enrichment, Support Triage, Reports) from **Templates**.\n"
+            "- **Create AI Agents**: Configure autonomous agents with natural language, assigned skills, and persistent memory.\n"
+            "- **Unattended Automations**: Schedule workflows to run automatically in the background via Cron schedules or event triggers.\n\n"
+            "What would you like to build or automate today?"
+        )
+    if "approval" in q:
+        return (
+            "### How Approvals and Governance Work in WhistleCode\n\n"
+            "WhistleCode enforces a strict **Human-in-the-Loop (HITL) Security Model**:\n\n"
+            "1. **Cryptographic Signatures**: Every workflow draft is hashed. When you review and grant approval, an immutable cryptographic signature is generated.\n"
+            "2. **Scoped Allowlisting**: Workflows can only navigate to and interact with authorized domains (`allowed_origins`).\n"
+            "3. **Confirmation Gates**: Sensitive or destructive actions require explicit user confirmation before executing.\n"
+            "4. **Zero Silent Expansion**: Agents cannot silently grant themselves new permissions or access unapproved resources.\n"
+            "5. **Tamper-Evident Audit Trail**: Every run step and decision is logged in an immutable hash-chained audit ledger."
+        )
+    if any(k in q for k in ["report", "spreadsheet", "weekly"]):
+        return (
+            "### Weekly Report Automation in WhistleCode\n\n"
+            "You can automate spreadsheet data extraction and report generation easily:\n\n"
+            "1. **Template Option**: Go to **Templates** -> select a reporting workflow to extract metrics and build summaries.\n"
+            "2. **Record Once Option**: Go to **Record Demonstration**, navigate to your spreadsheet or analytics portal, and demonstrate the export.\n"
+            "3. **Schedule It**: In **Automations**, configure it to trigger automatically on a schedule."
+        )
+    return (
+        f"I received your request in WhistleCode: **'{query}'**.\n\n"
+        "You can describe the target app/website, record a demonstration, or pick a template to automate this."
+    )
+
+
 @app.post("/api/ai/conversation/stream")
 async def stream_conversation(req: ConversationRequest):
     message = req.message.strip()
@@ -528,73 +755,6 @@ async def stream_conversation(req: ConversationRequest):
     messages.extend(safe_history)
     messages.append({"role": "user", "content": message})
 
-def _get_smart_conversational_response(query: str, workflow_context: Optional[dict] = None) -> str:
-    q = query.lower().strip()
-    
-    if any(q == greet or q.startswith(greet + " ") or q.startswith(greet + "!") or q.startswith(greet + ",") for greet in ["hi", "hello", "hey", "good morning", "good evening", "greetings"]):
-        return (
-            "Hello! I am your **WhistleCode Assistant**.\n\n"
-            "I help you automate desktop, browser, and enterprise workflows without repetitive manual work. Here is what you can do:\n\n"
-            "- **Teach a Task (Record Once)**: Click **Record Demonstration** in the sidebar to capture your actions on any website or desktop app.\n"
-            "- **Workflow Templates**: Choose ready-to-run automation recipes (Invoices, Lead Enrichment, Support Triage, Reports) from **Templates**.\n"
-            "- **Create AI Agents**: Configure autonomous agents with natural language, assigned skills, and persistent memory.\n"
-            "- **Unattended Automations**: Schedule workflows to run automatically in the background via Cron schedules or event triggers.\n\n"
-            "What would you like to build or automate today?"
-        )
-    
-    if "approval" in q:
-        return (
-            "### How Approvals and Governance Work in WhistleCode\n\n"
-            "ChronicleAI enforces a strict **Human-in-the-Loop (HITL) Security Model**:\n\n"
-            "1. **Cryptographic Signatures**: Every workflow draft is hashed. When you review and grant approval, an immutable cryptographic signature is generated.\n"
-            "2. **Scoped Allowlisting**: Workflows can only navigate to and interact with authorized domains (`allowed_origins`).\n"
-            "3. **Confirmation Gates**: Sensitive or destructive actions (such as submitting forms, payment authorizations, or deleting files) require explicit user confirmation before executing.\n"
-            "4. **Zero Silent Expansion**: Agents cannot silently grant themselves new permissions or access unapproved resources.\n"
-            "5. **Tamper-Evident Audit Trail**: Every run step and decision is logged in an immutable hash-chained audit ledger."
-        )
-
-    if any(k in q for k in ["report", "spreadsheet", "weekly"]):
-        return (
-            "### Weekly Report Automation in WhistleCode\n\n"
-            "You can automate spreadsheet data extraction and report generation easily:\n\n"
-            "1. **Template Option**: Go to **Templates** → select **Cross-System Executive Report Generator** to extract metrics and build summaries with 1 click.\n"
-            "2. **Record Once Option**: Go to **Record Demonstration**, navigate to your spreadsheet or analytics portal, and demonstrate the export.\n"
-            "3. **Schedule It**: In **Automations**, configure it to trigger every Monday at 9:00 AM UTC so it runs automatically without you having to do it manually."
-        )
-
-    if any(k in q for k in ["invoice", "receipt", "accounting"]):
-        return (
-            "### Unattended Invoice & Receipt Extraction in WhistleCode\n\n"
-            "ChronicleAI handles invoice processing end-to-end:\n\n"
-            "- **Inbound Email**: Connects via the **Gmail** integration to detect new invoice attachments.\n"
-            "- **Extraction**: Uses the **Invoice Extraction** skill to parse vendor names, due dates, line items, and totals.\n"
-            "- **Filing**: Saves the parsed data and PDF to your designated accounting directory via the **Local Desktop** integration.\n"
-            "- You can test this now using the **Invoice & Email Agent** or the **Invoice Extraction Template** in the Templates tab!"
-        )
-
-    if any(k in q for k in ["skill", "skills", "memory"]):
-        return (
-            "### Skills & Persistent Memory in WhistleCode\n\n"
-            "- **Skills Library**: Reusable capabilities equipped with input/output schemas and execution statistics (e.g. Email Classification, Invoice Extraction, File Organization).\n"
-            "- **5-Tier Persistent Memory**:\n"
-            "  1. *User Preferences* (e.g. default output directories, approval policies)\n"
-            "  2. *Task Context* (e.g. current project deadlines, tax fiscal year)\n"
-            "  3. *Execution Summaries* (records of past run outcomes)\n"
-            "  4. *Learned Workflows* (vendor website layout quirks and selector hints)\n"
-            "  5. *Frequently Used Parameters* (standard formats, batch sizes)\n\n"
-            "You can inspect and manage all skills and memories in the **Skills & Memory** section."
-        )
-
-    # General task answer
-    return (
-        f"I received your request in WhistleCode: **'{query}'**.\n\n"
-        "Here are the best ways to execute this in ChronicleAI:\n\n"
-        "1. **Record the Demonstration**: If this involves navigating a website or web app, click **Record Demonstration** in the sidebar to show the actions once. ChronicleAI will automatically synthesize it into a reusable workflow.\n"
-        "2. **Use a Pre-built Recipe**: Check the **Templates** section to see if a pre-configured automation matches your use case.\n"
-        "3. **Configure an Automation**: In the **Automations** tab, you can set event triggers or schedules to execute tasks automatically without manual intervention."
-    )
-
-
     async def generate():
         try:
             streamed = False
@@ -629,6 +789,41 @@ def _get_smart_conversational_response(query: str, workflow_context: Optional[di
 class ReviseWorkflowRequest(BaseModel):
     workflow: WorkflowDefinition
     instruction: str
+    provider: Optional[str] = None
+
+
+def _repair_workflow_deterministically(current: WorkflowDefinition, instruction: str) -> WorkflowDefinition:
+    wf = current.model_copy(deep=True)
+    instr_lower = instruction.lower()
+
+    step_num_match = re.search(r"step\s*(\d+)", instr_lower)
+    target_step_idx = int(step_num_match.group(1)) - 1 if step_num_match and 0 < int(step_num_match.group(1)) <= len(wf.steps) else None
+
+    if target_step_idx is None:
+        for idx, s in enumerate(wf.steps):
+            if s.name.lower() in instr_lower or s.action.value.lower() in instr_lower:
+                target_step_idx = idx
+                break
+
+    if target_step_idx is None and wf.steps:
+        target_step_idx = len(wf.steps) - 1
+
+    if target_step_idx is not None and 0 <= target_step_idx < len(wf.steps):
+        step = wf.steps[target_step_idx]
+        if step.target:
+            if any(term in instr_lower for term in ("selector", "target", "button", "not found", "element", "failed", "fix", "repair")):
+                if not step.target.role:
+                    step.target.role = "button" if step.action == ActionType.CLICK else "textbox" if step.action == ActionType.TYPE else "generic"
+                if not step.target.name and step.name:
+                    step.target.name = step.name
+            if "wait" in instr_lower or "timeout" in instr_lower:
+                step.args["timeout_ms"] = max(int(step.args.get("timeout_ms", 5000)), 12000)
+        if "timeout" in instr_lower or "wait" in instr_lower:
+            step.args["timeout_ms"] = 15000
+
+    wf.change_summary = f"Repaired step based on: {instruction.strip()[:120]}"
+    return wf
+
 
 @app.post("/api/ai/revise-workflow")
 async def revise_workflow(req: ReviseWorkflowRequest):
@@ -636,10 +831,19 @@ async def revise_workflow(req: ReviseWorkflowRequest):
         raise HTTPException(status_code=422, detail="Describe the change you want to make.")
     if req.workflow.content_hash and req.workflow.content_hash != req.workflow.compute_hash():
         raise HTTPException(status_code=409, detail="This workflow draft has changed. Reload it before requesting an AI revision.")
+    proposal = None
     try:
         proposal = await ollama_provider.revise_workflow(req.workflow, req.instruction)
-    except WorkflowGenerationError as exc:
-        raise HTTPException(status_code=422, detail="WhistleCode could not safely prepare that revision. Please clarify the change and try again.") from exc
+    except Exception as exc:
+        logger.info(f"Ollama revision unavailable ({exc}); applying deterministic workflow self-repair")
+        repaired_wf = _repair_workflow_deterministically(req.workflow, req.instruction)
+        from .generation.ai_provider import WorkflowProposalResult
+        proposal = WorkflowProposalResult(
+            provider_name=req.provider or "self_repair",
+            workflow=repaired_wf,
+            audit_metadata={"repair": True, "reason": str(exc)},
+            uncertainty_flags=["Repaired step selector and timeouts deterministically"],
+        )
     if proposal.status == "clarification_needed":
         return {"status": proposal.status, "clarifications": proposal.clarifications}
     workflow = proposal.workflow
@@ -852,6 +1056,7 @@ async def propose_goal_plan(req: GoalPlanRequest):
             }
 
         if routing.decision == RoutingDecisionType.MISSING_INTEGRATION:
+            integ = IntegrationHubService.get_integration(routing.missing_integration_id)
             events = [
                 AgUiStatusEvent(run_id="goal_eval", phase="routing", message=f"Required integration '{routing.missing_integration_id}' is not connected").model_dump(),
                 AgUiCapabilityResultEvent(
@@ -866,6 +1071,66 @@ async def propose_goal_plan(req: GoalPlanRequest):
                 "status": "missing_integration",
                 "message": routing.reason,
                 "missing_integration": routing.missing_integration_id,
+                "integration": integ.model_dump() if integ else None,
+                "routing": routing.model_dump(),
+                "events": events,
+            }
+
+        if routing.decision == RoutingDecisionType.COMPOSABLE_PLAN and routing.composed_plan:
+            plan = routing.composed_plan
+            import uuid
+            wf_id = f"wf_plan_{uuid.uuid4().hex[:8]}"
+            steps = []
+            for idx, s in enumerate(plan.get("steps", [])):
+                step_risk = RiskLevel.HIGH if s.get("risk") == "high" else RiskLevel.MEDIUM if s.get("risk") == "medium" else RiskLevel.LOW
+                steps.append(
+                    Step(
+                        id=s.get("id", f"s{idx+1}"),
+                        name=s.get("name", f"Step {idx+1}"),
+                        action=ActionType.TOOL_CALL,
+                        surface=SurfaceType.FILE,
+                        args=s.get("args", {}),
+                        risk=step_risk,
+                        requires_confirmation=s.get("requires_confirmation", False),
+                    )
+                )
+            overall_risk = RiskLevel.HIGH if any(st.risk == RiskLevel.HIGH for st in steps) else RiskLevel.MEDIUM if any(st.risk == RiskLevel.MEDIUM for st in steps) else RiskLevel.LOW
+            wf = WorkflowDefinition(
+                workflow_id=wf_id,
+                title=plan.get("title", task_rep.intent),
+                intent=task_rep.intent,
+                allowed_origins=[],
+                steps=steps,
+                version=1,
+            )
+            wf.content_hash = wf.compute_hash()
+
+            events = [
+                AgUiStatusEvent(run_id="goal_eval", phase="routing", message="Composed execution plan using connected tools").model_dump(),
+                AgUiCapabilityResultEvent(
+                    run_id="goal_eval",
+                    outcome="COMPOSABLE_PLAN",
+                    severity="green",
+                    reason=routing.reason,
+                ).model_dump(),
+                AgUiPlanEvent(
+                    run_id="goal_eval",
+                    workflow_id=wf.workflow_id,
+                    title=wf.title,
+                    summary=wf.intent,
+                    steps=[s.model_dump() for s in wf.steps],
+                    allowed_origins=wf.allowed_origins,
+                    risk=overall_risk.value,
+                    sensitive_step_ids=[s.id for s in wf.steps if s.requires_confirmation],
+                    content_hash=wf.content_hash,
+                    version=wf.version
+                ).model_dump(),
+            ]
+            return {
+                "status": "action_proposal",
+                "workflow": wf.model_dump(),
+                "summary": f"Prepared execution plan: '{wf.title}' with {len(steps)} step(s).",
+                "message": routing.reason,
                 "routing": routing.model_dump(),
                 "events": events,
             }
@@ -1056,6 +1321,16 @@ async def save_workflow(workflow: WorkflowDefinition):
     )
 
     return {"status": "saved", "workflow": workflow}
+
+
+@app.delete("/api/workflows/{workflow_id}")
+async def delete_workflow(workflow_id: str):
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM workflow_versions WHERE workflow_id = ?", (workflow_id,))
+        cursor.execute("DELETE FROM workflows WHERE id = ?", (workflow_id,))
+        conn.commit()
+    return {"status": "deleted", "workflow_id": workflow_id}
 
 
 # 5. PREVIEW BEFORE EXECUTION & APPROVALS (APR-1..5 & Preview MVP)
@@ -2039,6 +2314,10 @@ async def delete_memory(memory_id: str):
 @app.get("/api/integrations")
 async def list_integrations():
     """Returns connected and available external integrations and MCP server connectors."""
+    try:
+        await IntegrationHubService.sync_live_nango_connections()
+    except Exception as exc:
+        logger.warning(f"Error syncing live Nango status: {exc}")
     integrations = IntegrationHubService.list_integrations()
     return {"integrations": [i.model_dump() for i in integrations]}
 
@@ -2088,6 +2367,9 @@ async def complete_integration_oauth(code: str, state: str, error: Optional[str]
 
 @app.post("/api/integrations/{integ_id}/disconnect")
 async def disconnect_integration(integ_id: str):
+    from .integrations.hub import NANGO_PROVIDER_MAP
+    if integ_id in NANGO_PROVIDER_MAP:
+        await IntegrationHubService.disconnect_nango(integ_id)
     updated = IntegrationHubService.disconnect_integration(integ_id)
     if not updated:
         raise HTTPException(status_code=404, detail=f"Integration '{integ_id}' not found.")
@@ -2097,6 +2379,48 @@ async def disconnect_integration(integ_id: str):
         details={"integration_id": integ_id, "name": updated.name}
     )
     return {"status": "disconnected", "integration": updated.model_dump()}
+
+
+class NangoSessionRequest(BaseModel):
+    user_id: Optional[str] = "default_user"
+
+
+@app.post("/api/integrations/{integ_id}/nango/session")
+async def create_nango_session(integ_id: str, req: Optional[NangoSessionRequest] = None):
+    """Generates a Nango Connect Session token for frontend authentication."""
+    user_id = req.user_id if req and req.user_id else "default_user"
+    try:
+        session = await IntegrationHubService.create_nango_session(integ_id, user_id=user_id)
+    except IntegrationConfigError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return session.model_dump()
+
+
+class NangoWebhookPayload(BaseModel):
+    event: Optional[str] = None
+    operation: Optional[str] = None
+    connection_id: Optional[str] = None
+    provider_config_key: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
+
+
+@app.post("/api/integrations/nango/webhook")
+async def handle_nango_webhook(payload: NangoWebhookPayload):
+    """Handles connection creation/deletion webhooks from Nango."""
+    from .integrations.hub import NANGO_PROVIDER_MAP
+    provider_key = payload.provider_config_key or (payload.data.get("provider_config_key") if payload.data else None)
+    event_type = payload.event or payload.operation or ""
+    integ_id = None
+    for k, v in NANGO_PROVIDER_MAP.items():
+        if v == provider_key:
+            integ_id = k
+            break
+    if integ_id:
+        if "create" in event_type.lower() or "auth" in event_type.lower():
+            IntegrationHubService._set_status(integ_id, IntegrationStatus.CONNECTED, True)
+        elif "delete" in event_type.lower():
+            IntegrationHubService._set_status(integ_id, IntegrationStatus.DISCONNECTED, False)
+    return {"status": "ok"}
 
 
 @app.post("/api/integrations/{integ_id}/test")

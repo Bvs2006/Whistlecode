@@ -100,8 +100,13 @@ class MockAIWorkflowProvider(AIWorkflowProvider):
         if len(raw_json_str.encode("utf-8")) > MAX_OUTPUT_SIZE_BYTES:
             raise MalformedOutputError(f"Generated output exceeds maximum size of {MAX_OUTPUT_SIZE_BYTES} bytes.")
 
+        cleaned = raw_json_str.strip()
+        if cleaned.startswith("```"):
+            cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+            cleaned = re.sub(r"\s*```$", "", cleaned)
+
         try:
-            data = json.loads(raw_json_str)
+            data = json.loads(cleaned.strip())
         except json.JSONDecodeError as e:
             raise MalformedOutputError(f"Malformed JSON returned by provider: {str(e)}")
 
@@ -304,20 +309,35 @@ class OllamaAIWorkflowProvider(MockAIWorkflowProvider):
                 {"role": "user", "content": user_prompt},
             ],
         }
+        raw_content = ""
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds, trust_env=False) as client:
-                response = await client.post(f"{self.base_url}/api/chat", json=payload)
-                response.raise_for_status()
-                envelope = response.json()
-                raw_content = envelope.get("message", {}).get("content", "")
-        except httpx.HTTPError as exc:
-            raise WorkflowProviderUnavailableError(
-                "Drafting is temporarily unavailable. Please try again in a moment."
-            ) from exc
-        except ValueError as exc:
-            raise MalformedOutputError(
-                "The drafting service returned an unreadable response. Please try again."
-            ) from exc
+            from ..integrations.ai_providers import ai_router
+            active_provider = ai_router.get_active_provider()
+            if active_provider and active_provider.name != "Ollama":
+                raw_content = await ai_router.generate_text(
+                    messages=payload["messages"],
+                    temperature=0.1,
+                    max_tokens=2048,
+                    response_format="json_object",
+                )
+        except Exception:
+            raw_content = ""
+
+        if not raw_content:
+            try:
+                async with httpx.AsyncClient(timeout=self.timeout_seconds, trust_env=False) as client:
+                    response = await client.post(f"{self.base_url}/api/chat", json=payload)
+                    response.raise_for_status()
+                    envelope = response.json()
+                    raw_content = envelope.get("message", {}).get("content", "")
+            except httpx.HTTPError as exc:
+                raise WorkflowProviderUnavailableError(
+                    "Drafting is temporarily unavailable. Please try again in a moment."
+                ) from exc
+            except ValueError as exc:
+                raise MalformedOutputError(
+                    "The drafting service returned an unreadable response. Please try again."
+                ) from exc
 
         parsed = self._validate_raw_output(raw_content)
         raw_questions = parsed.get("clarifications", [])

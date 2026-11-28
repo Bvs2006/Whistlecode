@@ -109,25 +109,70 @@ export const TeachTaskView: React.FC<Props> = ({ onWorkflowGenerated, onNavigate
 
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [recordingError, setRecordingError] = useState("");
+  const [latestScreenshot, setLatestScreenshot] = useState<string | null>(null);
+  const [recordingConsent, setRecordingConsent] = useState(false);
+  const [recordingSurface, setRecordingSurface] = useState<"browser" | "desktop">("browser");
+  const [desktopAppName, setDesktopAppName] = useState("Notepad");
+  const [openWindows, setOpenWindows] = useState<Array<{ hwnd: number; title: string; process_name: string }>>([]);
+
+  useEffect(() => {
+    if (recordingSurface !== "desktop") return;
+    api.listDesktopWindows().then((res) => {
+      if (Array.isArray(res?.windows)) setOpenWindows(res.windows.slice(0, 20));
+    }).catch(() => undefined);
+  }, [recordingSurface]);
+
+  const mapEventToStep = (event: any, index: number): ObservedStep => {
+    const actionMap: Record<string, string> = {
+      navigate: "Go to URL",
+      input: "Type text",
+      select: "Select option",
+      check: "Check box",
+      uncheck: "Uncheck box",
+      scroll: "Scroll page",
+      submit: "Submit",
+      keypress: "Key press",
+      click: "Click",
+    };
+    const iconMap: Record<string, string> = {
+      navigate: "🌐",
+      input: "⌨️",
+      select: "🔽",
+      check: "☑️",
+      uncheck: "⬜",
+      scroll: "📜",
+      submit: "📤",
+      keypress: "⌨️",
+      click: "🖱️",
+    };
+    const action = actionMap[event.type] || "Click";
+    const target = event.target?.name || event.target?.label || event.target?.placeholder || event.target?.text || event.target?.test_id || event.url || "Page";
+    return {
+      id: event.id || `event-${index}`,
+      checked: true,
+      action,
+      target,
+      value: event.is_masked ? "[MASKED_SECRET]" : (event.metadata?.selected_text || event.value || ""),
+      isUrl: event.type === "navigate",
+      isInput: event.type === "input",
+      icon: iconMap[event.type] || "🖱️",
+      timestamp: new Date((event.timestamp || Date.now() / 1000) * 1000).toLocaleTimeString(),
+      confidence: event.target?.min_confidence || 0.9,
+      isSupported: true,
+    };
+  };
 
   useEffect(() => {
     if (recordingState !== "recording" || !recordingId) return;
     const refresh = async () => {
       try {
-        const result = await api.getCurrentRecording();
+        const result = recordingSurface === "desktop"
+          ? await api.getCurrentDesktopRecording()
+          : await api.getCurrentRecording();
         const events = result.session?.events || [];
-        setSteps(events.map((event: any, index: number) => {
-          const action = event.type === "navigate" ? "Go to URL" : event.type === "input" ? "Type text" : event.type === "submit" ? "Submit" : event.type === "keypress" ? "Key press" : "Click";
-          const target = event.target?.name || event.target?.label || event.target?.text || event.target?.test_id || event.url || "Page";
-          return {
-            id: event.id || `event-${index}`, checked: true, action, target,
-            value: event.is_masked || action === "Type text" ? "" : (event.value || ""),
-            isUrl: event.type === "navigate", isInput: event.type === "input",
-            icon: event.type === "navigate" ? "🌐" : event.type === "input" ? "⌨️" : "🖱️",
-            timestamp: new Date((event.timestamp || Date.now() / 1000) * 1000).toLocaleTimeString(),
-            confidence: event.target?.min_confidence || 0.9, isSupported: true,
-          } as ObservedStep;
-        }));
+        setSteps(events.map(mapEventToStep));
+        const withShot = [...events].reverse().find((e: any) => e.screenshot);
+        if (withShot?.screenshot) setLatestScreenshot(withShot.screenshot);
       } catch { /* Keep the last visible event list during transient polling errors. */ }
     };
     void refresh();
@@ -254,15 +299,38 @@ export const TeachTaskView: React.FC<Props> = ({ onWorkflowGenerated, onNavigate
   // Observer Controls
   const handleStart = async () => {
     setRecordingError("");
+    if (!recordingConsent) {
+      setRecordingError("Please confirm recording consent before launching the recorder.");
+      return;
+    }
+    if (recordingSurface === "desktop") {
+      if (!desktopAppName.trim() || !desiredOutcome.trim()) {
+        setRecordingError("Select or enter the desktop application name and describe the task before recording.");
+        return;
+      }
+      try {
+        const result = await api.startDesktopRecording(desktopAppName.trim(), `${taskName.trim()}\n${desiredOutcome.trim()}`);
+        setRecordingId(result.session.id);
+        setSteps([]);
+        setRecordingState("recording");
+        setActiveMode("recording");
+      } catch (error) {
+        setRecordingError(error instanceof Error ? error.message : "Could not start desktop recording.");
+      }
+      return;
+    }
     if (!targetUrl.trim() || !desiredOutcome.trim()) {
       setRecordingError("Enter the website URL and describe the task before recording.");
       return;
     }
     try {
       const normalizedUrl = /^https?:\/\//i.test(targetUrl.trim()) ? targetUrl.trim() : `https://${targetUrl.trim()}`;
-      const result = await api.startRecording(normalizedUrl, `${taskName.trim()}\n${desiredOutcome.trim()}`, false, true, true);
+      const result = await api.startRecording(normalizedUrl, `${taskName.trim()}\n${desiredOutcome.trim()}`, true, true, true);
       setRecordingId(result.session.id);
-      setSteps([]);
+      const initialEvents = result.session?.events || [];
+      setSteps(initialEvents.map(mapEventToStep));
+      const initialShot = initialEvents.find((e: any) => e.screenshot)?.screenshot || null;
+      setLatestScreenshot(initialShot);
       setRecordingState("recording");
       setActiveMode("recording");
     } catch (error) {
@@ -272,7 +340,8 @@ export const TeachTaskView: React.FC<Props> = ({ onWorkflowGenerated, onNavigate
 
   const handlePause = async () => {
     try {
-      await api.pauseRecording();
+      if (recordingSurface === "desktop") await api.pauseDesktopRecording();
+      else await api.pauseRecording();
       setRecordingState("paused");
     } catch (error) {
       setRecordingError(error instanceof Error ? error.message : "Could not pause recording.");
@@ -281,7 +350,8 @@ export const TeachTaskView: React.FC<Props> = ({ onWorkflowGenerated, onNavigate
 
   const handleResume = async () => {
     try {
-      await api.resumeRecording();
+      if (recordingSurface === "desktop") await api.resumeDesktopRecording();
+      else await api.resumeRecording();
       setRecordingState("recording");
     } catch (error) {
       setRecordingError(error instanceof Error ? error.message : "Could not resume recording.");
@@ -290,19 +360,12 @@ export const TeachTaskView: React.FC<Props> = ({ onWorkflowGenerated, onNavigate
 
   const handleStop = async () => {
     try {
-      const result = await api.stopRecording();
+      const result = recordingSurface === "desktop"
+        ? await api.stopDesktopRecording()
+        : await api.stopRecording();
       setRecordingId(result.session?.id || recordingId);
       const events = result.session?.events || [];
-      setSteps(events.map((event: any, index: number) => ({
-        id: event.id || `event-${index}`, checked: true,
-        action: event.type === "navigate" ? "Go to URL" : event.type === "input" ? "Type text" : event.type === "submit" ? "Submit" : "Click",
-        target: event.target?.name || event.target?.label || event.target?.text || event.target?.test_id || event.url || "Page",
-        value: event.is_masked || event.type === "input" ? "" : (event.value || ""),
-        isUrl: event.type === "navigate", isInput: event.type === "input",
-        icon: event.type === "navigate" ? "🌐" : event.type === "input" ? "⌨️" : "🖱️",
-        timestamp: new Date((event.timestamp || Date.now() / 1000) * 1000).toLocaleTimeString(),
-        confidence: event.target?.min_confidence || 0.9, isSupported: true,
-      })));
+      setSteps(events.map(mapEventToStep));
       setRecordingState("stopped");
       setActiveMode("review");
     } catch (error) {
@@ -530,9 +593,68 @@ export const TeachTaskView: React.FC<Props> = ({ onWorkflowGenerated, onNavigate
           {/* ── ACTION BUTTONS ──────────────────────────────────────── */}
           <div className="bugbug-top-actions">
             {recordingState === "idle" && (
-              <button type="button" className="bb-btn bb-btn-record" onClick={handleStart}>
-                ● Start Recording
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                <div style={{ display: "inline-flex", borderRadius: "8px", border: "1px solid #cbd5e1", overflow: "hidden" }}>
+                  <button
+                    type="button"
+                    onClick={() => setRecordingSurface("browser")}
+                    style={{
+                      padding: "4px 10px",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      border: "none",
+                      cursor: "pointer",
+                      background: recordingSurface === "browser" ? "#111612" : "#fff",
+                      color: recordingSurface === "browser" ? "#D4FF32" : "#475569",
+                    }}
+                  >
+                    🌐 Browser URL
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRecordingSurface("desktop")}
+                    style={{
+                      padding: "4px 10px",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      border: "none",
+                      cursor: "pointer",
+                      background: recordingSurface === "desktop" ? "#111612" : "#fff",
+                      color: recordingSurface === "desktop" ? "#D4FF32" : "#475569",
+                    }}
+                  >
+                    🖥️ Desktop App
+                  </button>
+                </div>
+                {recordingSurface === "desktop" && (
+                  <select
+                    value={desktopAppName}
+                    onChange={(e) => setDesktopAppName(e.target.value)}
+                    style={{ padding: "4px 8px", fontSize: "12px", borderRadius: "6px", border: "1px solid #cbd5e1", maxWidth: "180px" }}
+                    title="Select Desktop App or Window"
+                  >
+                    <option value="Notepad">Notepad</option>
+                    <option value="Calculator">Calculator</option>
+                    <option value="Paint">Paint</option>
+                    {openWindows.map((w) => (
+                      <option key={w.hwnd} value={w.title}>
+                        {w.title.slice(0, 32)} ({w.process_name})
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "#475569", cursor: "pointer", userSelect: "none" }}>
+                  <input
+                    type="checkbox"
+                    checked={recordingConsent}
+                    onChange={(e) => setRecordingConsent(e.target.checked)}
+                  />
+                  <span>I consent to record {recordingSurface === "desktop" ? "desktop" : "browser"} actions (secrets auto-masked)</span>
+                </label>
+                <button type="button" className="bb-btn bb-btn-record" onClick={handleStart}>
+                  ● Start Recording
+                </button>
+              </div>
             )}
 
             {recordingState === "recording" && (
@@ -578,6 +700,23 @@ export const TeachTaskView: React.FC<Props> = ({ onWorkflowGenerated, onNavigate
         </div>
 
         {/* ── STATS ROW (always visible) ───────────────────────────── */}
+        {recordingState === "recording" && recordingSurface === "browser" && (
+          <div style={{ margin: "0 0 12px", padding: "10px 14px", borderRadius: 10, background: "#111612", color: "#FAF9F5", border: "1px solid rgba(212,255,50,0.35)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
+            <div style={{ fontSize: "12px" }}>
+              <strong style={{ color: "#D4FF32" }}>🌐 Chromium Recorder Window Active</strong>
+              <div style={{ color: "#CBD5E1", marginTop: "2px" }}>
+                Perform your task inside the popped-up Chromium window (check your Windows taskbar if it opened behind this app), then click <strong>■ Stop</strong> here.
+              </div>
+            </div>
+            {latestScreenshot && (
+              <img
+                src={latestScreenshot}
+                alt="Live Chromium recorder preview"
+                style={{ width: 150, height: 90, objectFit: "cover", borderRadius: 6, border: "1px solid rgba(255,255,255,0.2)" }}
+              />
+            )}
+          </div>
+        )}
         <div
           style={{
             display: "flex",

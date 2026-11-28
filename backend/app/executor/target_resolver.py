@@ -102,6 +102,19 @@ class TargetResolver:
                 except Exception:
                     continue
 
+        elif strat == "placeholder":
+            placeholder_val = str(val)
+            for scope in scopes:
+                try:
+                    loc = scope.get_by_placeholder(placeholder_val, exact=False)
+                    found, count = await cls._unique_visible(loc)
+                    if found:
+                        return found, None
+                    if count > 1:
+                        return None, f"placeholder='{placeholder_val}' matched {count} visible elements"
+                except Exception:
+                    continue
+
         elif strat == "text":
             text_val = str(val)
             name_pattern = cls._normalized_name_pattern(text_val)

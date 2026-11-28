@@ -86,7 +86,17 @@ async def probe_integration(integration_id: str) -> dict[str, Any]:
             "latency_ms": None,
             "message": sdk + " No MCP server is approved, and discovered tools are not executed automatically.",
         }
-    if integration_id in {"integ_gmail", "integ_gdrive", "integ_gcalendar"}:
+    if integration_id == "integ_nango":
+        return await _probe_nango_hub()
+    nango_keys = {
+        "integ_trello": "trello",
+        "integ_google_sheets": "google-sheet",
+        "integ_gmail": "google-mail",
+        "integ_discord": "discord",
+    }
+    if integration_id in nango_keys:
+        return await _probe_nango_service(integration_id, nango_keys[integration_id])
+    if integration_id in {"integ_gdrive", "integ_gcalendar"}:
         return {
             "status": "not_configured",
             "latency_ms": None,
@@ -139,7 +149,86 @@ INTEGRATION_ENV_MAP: dict[str, tuple[str, ...]] = {
     "integ_openrouter": ("OPENROUTER_API_KEY",),
     "integ_github": ("GITHUB_TOKEN",),
     "integ_slack": ("SLACK_API_KEY",),
+    "integ_nango": ("NANGO_SECRET_KEY",),
 }
+
+
+async def _probe_nango_hub() -> dict[str, Any]:
+    from app.integrations.nango.client import NangoClient, NangoError
+    started = time.perf_counter()
+    client = NangoClient()
+    if not client.is_configured():
+        return {
+            "status": "not_configured",
+            "latency_ms": None,
+            "message": "Nango Secret Key is not configured. Set NANGO_SECRET_KEY in .env or the Vault.",
+        }
+    try:
+        conns = await client.list_connections()
+        return {
+            "status": "success",
+            "latency_ms": _elapsed(started),
+            "message": f"Connected to Nango at {client.host}. {len(conns)} active connection(s).",
+            "endpoint": client.host,
+            "connections_count": len(conns),
+        }
+    except NangoError as exc:
+        return {
+            "status": "error",
+            "latency_ms": _elapsed(started),
+            "message": f"Nango API error ({exc.status_code}): {exc.message}",
+        }
+    except Exception as exc:
+        return {
+            "status": "unavailable",
+            "latency_ms": None,
+            "message": redact_secrets(str(exc)),
+        }
+
+
+async def _probe_nango_service(integration_id: str, provider_config_key: str, connection_id: str = "default_user") -> dict[str, Any]:
+    from app.integrations.nango.client import NangoClient, NangoError
+    started = time.perf_counter()
+    client = NangoClient()
+    if not client.is_configured():
+        return {
+            "status": "not_configured",
+            "latency_ms": None,
+            "message": "Backend integration service is not configured. Please ensure NANGO_SECRET_KEY is set in your .env file.",
+        }
+    try:
+        conn = await client.get_connection(connection_id, provider_config_key)
+        if conn and conn.status == "connected":
+            return {
+                "status": "success",
+                "latency_ms": _elapsed(started),
+                "message": f"Connected to {provider_config_key} (Connection ID: {connection_id}).",
+                "connection_id": connection_id,
+                "metadata": conn.metadata,
+            }
+        return {
+            "status": "disconnected",
+            "latency_ms": _elapsed(started),
+            "message": f"{provider_config_key} is not connected. Click Connect to authorize your account.",
+        }
+    except NangoError as exc:
+        if "unknown_provider_config" in str(exc.message):
+            return {
+                "status": "not_configured",
+                "latency_ms": _elapsed(started),
+                "message": f"Provider '{provider_config_key}' is not yet enabled in your Nango dashboard. Go to app.nango.dev -> Integrations -> Add Integration to enable it.",
+            }
+        return {
+            "status": "error",
+            "latency_ms": _elapsed(started),
+            "message": f"Nango API error: {exc.message}",
+        }
+    except Exception as exc:
+        return {
+            "status": "unavailable",
+            "latency_ms": None,
+            "message": redact_secrets(str(exc)),
+        }
 
 
 def get_credential_metadata(integration_id: str) -> dict[str, Any]:
@@ -321,6 +410,11 @@ def local_availability(integration_id: str) -> tuple[str, str]:
         return "local_service", "Status is confirmed only by a live request to Ollama."
     if integration_id == "integ_mcp_servers":
         return "untrusted", "MCP servers stay disabled until each tool is approved."
+    if integration_id in {"integ_trello", "integ_google_sheets", "integ_gmail", "integ_discord"}:
+        from app.integrations.nango.client import NangoClient
+        if NangoClient().is_configured():
+            return "nango_ready", "Not connected. Managed via OAuth Connect. Real status checked via live probe."
+        return "nango_required", "Requires NANGO_SECRET_KEY to be configured in your .env file."
     meta = get_credential_metadata(integration_id)
     if meta["has_credentials"]:
         if meta["source"] == "vault":

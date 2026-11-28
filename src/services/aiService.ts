@@ -18,6 +18,24 @@ export type ClarifySurfaceData = {
   surfaceOptions?: Array<{ surface: string; label: string; description: string; available: boolean }>;
 };
 
+export type ProcessStepItem = {
+  id: string;
+  label: string;
+  status: "running" | "done" | "failed";
+  detail?: string;
+};
+
+export type GovernancePreviewData = {
+  workflow_id: string;
+  title: string;
+  version: number;
+  content_hash?: string;
+  overall_risk: string;
+  requires_approval: boolean;
+  sensitive_steps: Array<{ id: string; name: string; action: string; risk: string }>;
+  allowed_origins: string[];
+};
+
 export type ConversationMessage = {
   id: string;
   sender: "user" | "ai" | "system";
@@ -28,6 +46,8 @@ export type ConversationMessage = {
   feedback?: "up" | "down";
   clarification?: ClarificationQuestion;
   matchedWorkflow?: WorkflowDefinition;
+  processSteps?: ProcessStepItem[];
+  governancePreview?: GovernancePreviewData;
   needsRecording?: {
     surface: string;
     targetHints?: { urls?: string[]; app_names?: string[]; paths?: string[] };
@@ -101,14 +121,69 @@ class WorkflowAssistantService implements AIService {
       && context.activeWorkflow.workflow_id === previousDraft.workflow_id
       && context.activeWorkflow.version > previousDraft.version);
     const candidateWorkflow = activeIsNewer ? context.activeWorkflow : previousDraft?.steps.length ? previousDraft : context.activeWorkflow;
-    const explicitRevisionVerb = /\b(revise|edit|modify|update|change|adjust)\b/i.test(trimmed);
-    const namesWorkflowPart = /\b(workflow|plan|step|action)\b/i.test(trimmed);
+    const explicitRevisionVerb = /\b(revise|edit|modify|update|change|adjust|fix|repair|heal|correct|troubleshoot|resolve)\b/i.test(trimmed);
+    const namesWorkflowPart = /\b(workflow|plan|step|action|selector|target|timeout|wait)\b/i.test(trimmed);
     const refersToCurrentWork = /\b(this|that|it|current|existing|previous|saved)\b/i.test(trimmed);
+    const asksToFix = /\b(fix|repair|heal|correct|troubleshoot|resolve|broken|failing|failed|error|timeout)\b/i.test(trimmed);
     const explicitlyRevising = Boolean(candidateWorkflow && (
       (explicitRevisionVerb && namesWorkflowPart) ||
-      (/\b(add|remove|delete|rename|reorder|replace|make)\b/i.test(trimmed) && refersToCurrentWork)
+      (/\b(add|remove|delete|rename|reorder|replace|make)\b/i.test(trimmed) && refersToCurrentWork) ||
+      asksToFix
     ));
     const currentWorkflow = explicitlyRevising ? candidateWorkflow : undefined;
+
+    // Handle explicit recording / re-recording request
+    const asksToRecord = /\b(re-record|re record|teach again|record again|record (?:this|the|again|browser|desktop))\b/i.test(trimmed) && !explicitlyRevising;
+    if (asksToRecord) {
+      const surface = candidateWorkflow?.allowed_origins?.length ? "browser" : "browser";
+      const targetHints = {
+        urls: candidateWorkflow?.allowed_origins || [],
+      };
+      return {
+        id: `msg_rec_${Date.now().toString(36)}`,
+        sender: "ai",
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        type: "action_proposal",
+        text: `Let's demonstrate and record this task on the browser to capture updated element targets and actions.`,
+        needsRecording: {
+          surface,
+          targetHints,
+        },
+        capabilityResult: {
+          outcome: "NEEDS_RECORDING",
+          severity: "amber",
+          reason: "Demonstration recording requested to teach or fix steps.",
+          surface,
+        },
+      };
+    }
+
+    // Handle explicit integration fix / connect request
+    const asksToFixIntegration = /\b(fix|connect|reconnect|configure|setup)\b/i.test(trimmed) &&
+      /\b(integration|trello|google sheets|sheets|spreadsheet|gmail|discord|github|slack|nango)\b/i.test(trimmed) && !explicitlyRevising;
+    if (asksToFixIntegration) {
+      let integName = "Integration";
+      if (/trello/i.test(trimmed)) integName = "Trello";
+      else if (/sheet/i.test(trimmed)) integName = "Google Sheets";
+      else if (/gmail|email/i.test(trimmed)) integName = "Gmail";
+      else if (/discord/i.test(trimmed)) integName = "Discord";
+      else if (/github/i.test(trimmed)) integName = "GitHub";
+      else if (/slack/i.test(trimmed)) integName = "Slack";
+
+      return {
+        id: `msg_integ_${Date.now().toString(36)}`,
+        sender: "ai",
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        type: "action_proposal",
+        text: `To connect and configure **${integName}**, open the Integration Hub to manage OAuth credentials or server tokens.`,
+        capabilityResult: {
+          outcome: "MISSING_INTEGRATION",
+          severity: "amber",
+          reason: `${integName} connection required.`,
+        },
+      };
+    }
+
     const search = currentWorkflow?.steps.length || context.skipWorkflowSearch
       ? { results: [] }
       : await api.searchWorkflows(trimmed, context.signal);
@@ -174,18 +249,44 @@ class WorkflowAssistantService implements AIService {
     }
 
     if (result.status === "missing_integration") {
+      const integId = result.missing_integration || "";
+      const integName = result.integration?.name || (integId === "integ_trello" ? "Trello" : integId === "integ_google_sheets" ? "Google Sheets" : integId === "integ_gmail" ? "Gmail" : integId === "integ_discord" ? "Discord" : integId);
       return {
         id: `msg_integ_${Date.now().toString(36)}`,
         sender: "ai",
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         type: "answer_only",
-        text: `🔌 **Missing Integration**: ${result.message || "A required service is not connected."} Go to **Integrations** to configure it.`,
+        text: `🔌 **Missing Integration**: ${result.message || `${integName} is not connected.`}\n\nPlease connect **${integName}** to execute this task.`,
         capabilityResult: {
           outcome: "MISSING_INTEGRATION",
           severity: "amber",
-          reason: result.message || `Required integration ${result.missing_integration || ""} is not connected.`,
+          reason: result.message || `Required integration ${integName} is not connected.`,
         },
         events: result.events,
+      };
+    }
+
+    if (result.status === "action_proposal" && result.workflow) {
+      const wf = result.workflow as WorkflowDefinition;
+      return {
+        id: `msg_plan_${Date.now().toString(36)}`,
+        sender: "ai",
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        type: "action_proposal",
+        text: result.message || `Prepared execution plan: “${wf.title}”. Review actions below before approving execution.`,
+        matchedWorkflow: wf,
+        capabilityResult: {
+          outcome: "COMPOSABLE_PLAN",
+          severity: "green",
+          reason: result.summary || `Plan ready with ${wf.steps.length} step(s).`,
+        },
+        events: result.events,
+        proposedPlan: {
+          workflow: wf,
+          estimatedSteps: wf.steps.length,
+          risk: workflowRisk(wf),
+          summary: result.summary || `${wf.steps.length} action(s) ready for review and execution.`,
+        },
       };
     }
 

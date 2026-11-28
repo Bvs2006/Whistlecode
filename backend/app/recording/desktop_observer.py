@@ -16,6 +16,7 @@ except ImportError:
 
 from ..models.events import RecordedEvent, EventType, RecordingSession
 from ..models.workflow import TargetDescriptor, TargetContext
+from ..db.database import get_db_connection
 
 
 class ObserverState(str, Enum):
@@ -70,6 +71,37 @@ class DesktopObserver:
 
     def get_state(self) -> str:
         return self.state.value
+
+    def list_open_windows(self) -> List[Dict[str, Any]]:
+        """Lists visible top-level desktop windows on Windows (win32gui + psutil)."""
+        if not HAS_WIN32:
+            return []
+        windows: List[Dict[str, Any]] = []
+
+        def _enum_cb(hwnd, _):
+            if not win32gui.IsWindowVisible(hwnd):
+                return
+            title = (win32gui.GetWindowText(hwnd) or "").strip()
+            if not title:
+                return
+            try:
+                _, pid = win32process.GetWindowThreadProcessId(hwnd)
+                proc_name = psutil.Process(pid).name()
+            except Exception:
+                pid = None
+                proc_name = "unknown"
+            windows.append({
+                "hwnd": hwnd,
+                "title": title,
+                "process_name": proc_name,
+                "pid": pid,
+            })
+
+        try:
+            win32gui.EnumWindows(_enum_cb, None)
+        except Exception:
+            pass
+        return windows
 
     def get_active_window_info(self) -> Dict[str, Any]:
         info = {
@@ -129,6 +161,17 @@ class DesktopObserver:
         self.state = ObserverState.RECORDING
         self._last_event_signature = None
         self._last_event_timestamp = 0.0
+
+        conn = get_db_connection()
+        try:
+            conn.execute(
+                "INSERT INTO recordings (id, created_at, task_description, status, target_url, user_id) VALUES (?, ?, ?, ?, ?, ?)",
+                (self.active_session.id, self.active_session.created_at, self.active_session.task_description, "active", target_scope, "default_user"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
         return self.active_session
 
     def pause_observation(self) -> str:
@@ -155,6 +198,12 @@ class DesktopObserver:
             self.active_session.status = "stopped"
             # Synchronize edited events with active session
             self.edited_events = list(self.active_session.events)
+            conn = get_db_connection()
+            try:
+                conn.execute("UPDATE recordings SET status = 'stopped' WHERE id = ?", (self.active_session.id,))
+                conn.commit()
+            finally:
+                conn.close()
         return self.active_session
 
     def discard_session(self) -> None:
@@ -173,7 +222,10 @@ class DesktopObserver:
         role: str = "element",
         value: Optional[str] = None,
         confidence: float = 1.0,
-        url: Optional[str] = None
+        url: Optional[str] = None,
+        x: Optional[int] = None,
+        y: Optional[int] = None,
+        screenshot_data: Optional[str] = None,
     ) -> Optional[RecordedEvent]:
         if self.state != ObserverState.RECORDING:
             return None
@@ -211,6 +263,7 @@ class DesktopObserver:
             context=TargetContext(within=self.allowed_scope)
         )
 
+        win_info = self.get_active_window_info()
         event = RecordedEvent(
             id=f"evt_{uuid.uuid4().hex[:8]}",
             recording_id=self.active_session.id if self.active_session else "unknown",
@@ -220,10 +273,15 @@ class DesktopObserver:
             target=target_desc,
             value=val_str,
             is_masked=is_masked,
+            screenshot=screenshot_data,
+            active_window=win_info.get("window_title"),
             metadata={
                 "confidence": confidence,
                 "supported": event_type in self.SUPPORTED_ACTIONS,
                 "scope": self.allowed_scope,
+                "process_name": win_info.get("process_name"),
+                "x": x,
+                "y": y,
             }
         )
 
@@ -231,6 +289,24 @@ class DesktopObserver:
             self.active_session.events.append(event)
             self.original_events.append(event)
             self.edited_events.append(event)
+            conn = get_db_connection()
+            try:
+                conn.execute(
+                    "INSERT INTO events (id, recording_id, ts, type, url, target_json, value_masked, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        event.id,
+                        event.recording_id,
+                        event.timestamp,
+                        event.type.value,
+                        event.url,
+                        event.target.model_dump_json() if event.target else None,
+                        event.value,
+                        json.dumps(event.metadata),
+                    ),
+                )
+                conn.commit()
+            finally:
+                conn.close()
         return event
 
     # --- OBSERVATION REVIEW FEATURES (Prompt 4) ---

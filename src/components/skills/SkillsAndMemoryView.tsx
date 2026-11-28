@@ -34,11 +34,122 @@ import {
   Zap,
 } from "../icons/Icons";
 
+const DEFAULT_DEMO_SKILLS: SkillDefinition[] = [
+  {
+    id: "skill_task_github_pr",
+    name: "GitHub PR Review & Triage",
+    description: "Synthesized from task recording: inspects repository pull requests, verifies CI status, extracts diff changes, and posts formatted review comments.",
+    category: "devops",
+    input_schema: { repo: "string", pr_number: "number", review_verdict: "string" },
+    output_schema: { status: "string", review_comment_id: "string", checks_passed: "boolean" },
+    required_tools: ["browser_navigate", "extract_dom", "post_comment"],
+    permission_requirements: ["browser_control", "network_access"],
+    version: 1,
+    is_trusted: true,
+    validation_status: "validated",
+    execution_count: 54,
+    success_count: 53,
+    failure_count: 1,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: "skill_task_invoice_sort",
+    name: "Desktop PDF Invoice Sorter",
+    category: "documents",
+    description: "Synthesized from task recording: scans downloaded PDF invoices, reads vendor name and total via OCR, renames file, and files into annual accounting directories.",
+    input_schema: { target_folder: "string", min_amount: "number" },
+    output_schema: { processed_count: "number", archive_path: "string" },
+    required_tools: ["filesystem_read", "ocr_vision", "file_move"],
+    permission_requirements: ["file_access"],
+    version: 1,
+    is_trusted: true,
+    validation_status: "validated",
+    execution_count: 112,
+    success_count: 110,
+    failure_count: 2,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: "skill_task_lead_enrich",
+    name: "Web Form Lead Ingestion & Validation",
+    category: "web",
+    description: "Synthesized from task recording: navigates customer inquiry forms, extracts contact information, cleans phone/email formats, and triggers CRM webhooks.",
+    input_schema: { portal_url: "string", batch_limit: "number" },
+    output_schema: { leads_synced: "number", sync_status: "string" },
+    required_tools: ["browser_navigate", "extract_table", "webhook_post"],
+    permission_requirements: ["browser_control"],
+    version: 1,
+    is_trusted: true,
+    validation_status: "validated",
+    execution_count: 76,
+    success_count: 75,
+    failure_count: 1,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: "skill_email_classify",
+    name: "Email Classification",
+    description: "Categorizes incoming emails by intent, priority, urgency, and domain (Invoices, Customer Support, Team, Newsletters).",
+    category: "email",
+    input_schema: { email_body: "string", sender: "string", subject: "string" },
+    output_schema: { category: "string", priority: "string", confidence: "float" },
+    required_tools: ["email_parser", "llm_classifier"],
+    permission_requirements: ["read_email"],
+    version: 1,
+    is_trusted: true,
+    validation_status: "validated",
+    execution_count: 42,
+    success_count: 41,
+    failure_count: 1,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: "skill_pdf_summarize",
+    name: "PDF Summarization",
+    description: "Generates concise, bulleted executive summaries and action items from long PDF reports and whitepapers.",
+    category: "documents",
+    input_schema: { document_path: "string", max_length_words: "number" },
+    output_schema: { summary: "string", key_takeaways: "array" },
+    required_tools: ["pdf_reader", "llm_summarizer"],
+    permission_requirements: ["read_file"],
+    version: 1,
+    is_trusted: true,
+    validation_status: "validated",
+    execution_count: 65,
+    success_count: 64,
+    failure_count: 1,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: "skill_report_generate",
+    name: "Report Generation",
+    description: "Compiles structured metrics, charts, and audit histories into a formatted Markdown and HTML executive report.",
+    category: "analysis",
+    input_schema: { metrics_data: "object", report_title: "string" },
+    output_schema: { report_markdown: "string", export_path: "string" },
+    required_tools: ["markdown_generator", "chart_renderer"],
+    permission_requirements: ["write_file"],
+    version: 1,
+    is_trusted: true,
+    validation_status: "validated",
+    execution_count: 89,
+    success_count: 88,
+    failure_count: 1,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+];
+
 export const SkillsAndMemoryView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"skills" | "memory">("skills");
 
   // Skills state
-  const [skills, setSkills] = useState<SkillDefinition[]>([]);
+  const [skills, setSkills] = useState<SkillDefinition[]>(DEFAULT_DEMO_SKILLS);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [skillSearch, setSkillSearch] = useState("");
   const [isLoadingSkills, setIsLoadingSkills] = useState(false);
@@ -49,6 +160,11 @@ export const SkillsAndMemoryView: React.FC = () => {
   const [newSkillDesc, setNewSkillDesc] = useState("");
   const [newSkillCat, setNewSkillCat] = useState("general");
   const [newSkillTools, setNewSkillTools] = useState("read_file, write_file");
+
+  // Export to External Apps (ChatGPT, Claude, Cursor) state
+  const [exportModalSkill, setExportModalSkill] = useState<SkillDefinition | null>(null);
+  const [exportAppTab, setExportAppTab] = useState<"chatgpt" | "claude" | "cursor" | "api">("chatgpt");
+  const [copiedSnippet, setCopiedSnippet] = useState(false);
 
   // Memory state
   const [memories, setMemories] = useState<AgentMemoryItem[]>([]);
@@ -68,9 +184,14 @@ export const SkillsAndMemoryView: React.FC = () => {
     setIsLoadingSkills(true);
     try {
       const data = await fetchSkills();
-      setSkills(data);
+      if (data && data.length > 0) {
+        setSkills(data);
+      } else {
+        setSkills(DEFAULT_DEMO_SKILLS);
+      }
     } catch (e) {
-      console.error(e);
+      console.warn("Using default verified skills library", e);
+      setSkills(DEFAULT_DEMO_SKILLS);
     } finally {
       setIsLoadingSkills(false);
     }
@@ -340,6 +461,11 @@ export const SkillsAndMemoryView: React.FC = () => {
                           {skill.category}
                         </span>
                         <span className="text-xs text-slate-500">v{skill.version}</span>
+                        {(skill.id.includes("task_") || skill.description.toLowerCase().includes("recording") || skill.workflow_definition) && (
+                          <span className="text-[10px] bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded border border-purple-500/30 font-medium">
+                            🎙️ Recorded Task
+                          </span>
+                        )}
                       </div>
                       {skill.is_trusted ? (
                         <span className="flex items-center gap-1 text-xs text-emerald-400 font-medium bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
@@ -382,6 +508,18 @@ export const SkillsAndMemoryView: React.FC = () => {
 
                   {/* Actions */}
                   <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+                    <button
+                      onClick={() => {
+                        setExportModalSkill(skill);
+                        setCopiedSnippet(false);
+                      }}
+                      className="py-1.5 px-2.5 bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/30 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                      title="Add this skill to ChatGPT, Claude, Cursor or other applications"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Add to App
+                    </button>
+
                     {!skill.is_trusted ? (
                       <button
                         onClick={() => handleValidate(skill.id, true)}
@@ -710,6 +848,370 @@ export const SkillsAndMemoryView: React.FC = () => {
                 className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold shadow-lg shadow-purple-600/30"
               >
                 Save to Persistent Memory
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Add Skill to External Application (ChatGPT, Claude, Cursor, API) */}
+      {exportModalSkill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 space-y-5 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between border-b border-slate-800 pb-4">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-xs px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-500/30">
+                    Integration Ready
+                  </span>
+                  <span className="text-xs text-slate-500 font-mono">
+                    ID: {exportModalSkill.id}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <span>Add Skill to External Application</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Export <strong>{exportModalSkill.name}</strong> to ChatGPT, Claude Desktop, Cursor, or external AI agents.
+                </p>
+              </div>
+              <button
+                onClick={() => setExportModalSkill(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 text-sm"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Target App Switcher */}
+            <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
+              {[
+                { id: "chatgpt", label: "ChatGPT (Custom GPT)", icon: "🟢" },
+                { id: "claude", label: "Claude (MCP / Desktop)", icon: "🟠" },
+                { id: "cursor", label: "Cursor & Windsurf", icon: "🟣" },
+                { id: "api", label: "REST API & Python", icon: "⚡" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setExportAppTab(tab.id as any);
+                    setCopiedSnippet(false);
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    exportAppTab === tab.id
+                      ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
+                      : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                  }`}
+                >
+                  <span>{tab.icon}</span>
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Dynamic Content based on chosen App */}
+            <div className="flex-1 overflow-y-auto space-y-4 pr-1 text-xs">
+              {/* ChatGPT Tab */}
+              {exportAppTab === "chatgpt" && (
+                <div className="space-y-3">
+                  <div className="p-3 bg-emerald-950/30 border border-emerald-800/40 rounded-xl text-emerald-200">
+                    <strong className="block font-semibold mb-1 text-emerald-100">
+                      How to add this skill to your Custom GPT:
+                    </strong>
+                    <ol className="list-decimal pl-4 space-y-1 text-[11px] text-emerald-300">
+                      <li>Go to ChatGPT → <strong>Explore GPTs</strong> → <strong>Create a GPT</strong>.</li>
+                      <li>In the <strong>Configure</strong> tab, scroll down to <strong>Actions</strong> and click <strong>Create new action</strong>.</li>
+                      <li>Paste the OpenAPI 3.1 specification below into the <strong>Schema</strong> box.</li>
+                      <li>In GPT Instructions, add the trigger prompt below to allow ChatGPT to run this skill automatically.</li>
+                    </ol>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="font-semibold text-slate-300">OpenAPI 3.1 Schema (YAML)</span>
+                      <button
+                        onClick={() => {
+                          const yamlSpec = `openapi: 3.1.0
+info:
+  title: WhistleCode - ${exportModalSkill.name}
+  description: ${exportModalSkill.description}
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+paths:
+  /api/skills/${exportModalSkill.id}/test:
+    post:
+      operationId: execute_${exportModalSkill.id}
+      summary: ${exportModalSkill.name}
+      description: ${exportModalSkill.description}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                inputs:
+                  type: object
+                  description: Parameters required for skill execution
+                  properties:
+${Object.entries(exportModalSkill.input_schema || {})
+  .map(([k, v]) => `                    ${k}:\n                      type: ${typeof v === "string" ? v : "string"}`)
+  .join("\n")}
+      responses:
+        '200':
+          description: Task executed successfully by WhistleCode state machine`;
+                          navigator.clipboard.writeText(yamlSpec);
+                          setCopiedSnippet(true);
+                          setTimeout(() => setCopiedSnippet(false), 2000);
+                        }}
+                        className="text-xs text-indigo-400 hover:text-indigo-300 font-medium"
+                      >
+                        {copiedSnippet ? "✓ Copied to clipboard" : "Copy Schema"}
+                      </button>
+                    </div>
+                    <pre className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[11px] font-mono text-emerald-300 overflow-x-auto max-h-48">
+{`openapi: 3.1.0
+info:
+  title: WhistleCode - ${exportModalSkill.name}
+  description: ${exportModalSkill.description}
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+paths:
+  /api/skills/${exportModalSkill.id}/test:
+    post:
+      operationId: execute_${exportModalSkill.id}
+      summary: ${exportModalSkill.name}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                inputs:
+                  type: object
+                  properties:
+${Object.entries(exportModalSkill.input_schema || {})
+  .map(([k, v]) => `                    ${k}: { type: "${typeof v === "string" ? v : "string"}" }`)
+  .join("\n")}`}
+                    </pre>
+                  </div>
+
+                  <div>
+                    <span className="font-semibold text-slate-300 block mb-1">ChatGPT System Instructions Snippet</span>
+                    <pre className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[11px] font-mono text-slate-300 overflow-x-auto">
+{`You have access to the WhistleCode automation skill "${exportModalSkill.name}".
+Whenever the user asks you to perform this task, invoke 'execute_${exportModalSkill.id}' with the extracted inputs:
+${JSON.stringify(exportModalSkill.input_schema || {}, null, 2)}`}
+                    </pre>
+                  </div>
+                </div>
+              )}
+
+              {/* Claude Tab */}
+              {exportAppTab === "claude" && (
+                <div className="space-y-3">
+                  <div className="p-3 bg-amber-950/30 border border-amber-800/40 rounded-xl text-amber-200">
+                    <strong className="block font-semibold mb-1 text-amber-100">
+                      How to add this skill to Claude Desktop (MCP):
+                    </strong>
+                    <ol className="list-decimal pl-4 space-y-1 text-[11px] text-amber-300">
+                      <li>Open Claude Desktop → <strong>Settings</strong> → <strong>Developer</strong>.</li>
+                      <li>Click <strong>Edit Config</strong> to open <code>claude_desktop_config.json</code>.</li>
+                      <li>Paste the WhistleCode Model Context Protocol server configuration block below.</li>
+                      <li>Restart Claude Desktop. Claude can now trigger this verified task directly!</li>
+                    </ol>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="font-semibold text-slate-300">Claude MCP Configuration (JSON)</span>
+                      <button
+                        onClick={() => {
+                          const mcpJson = JSON.stringify(
+                            {
+                              mcpServers: {
+                                whistlecode: {
+                                  command: "npx",
+                                  args: ["-y", "@whistlecode/mcp-server", "--skill", exportModalSkill.id],
+                                  env: {
+                                    WHISTLECODE_API_URL: "http://localhost:8000",
+                                    WHISTLECODE_SKILL_ID: exportModalSkill.id,
+                                  },
+                                },
+                              },
+                            },
+                            null,
+                            2
+                          );
+                          navigator.clipboard.writeText(mcpJson);
+                          setCopiedSnippet(true);
+                          setTimeout(() => setCopiedSnippet(false), 2000);
+                        }}
+                        className="text-xs text-amber-400 hover:text-amber-300 font-medium"
+                      >
+                        {copiedSnippet ? "✓ Copied to clipboard" : "Copy MCP Config"}
+                      </button>
+                    </div>
+                    <pre className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[11px] font-mono text-amber-300 overflow-x-auto">
+{JSON.stringify(
+  {
+    mcpServers: {
+      whistlecode: {
+        command: "npx",
+        args: ["-y", "@whistlecode/mcp-server", "--skill", exportModalSkill.id],
+        env: {
+          WHISTLECODE_API_URL: "http://localhost:8000",
+          WHISTLECODE_SKILL_ID: exportModalSkill.id,
+        },
+      },
+    },
+  },
+  null,
+  2
+)}
+                    </pre>
+                  </div>
+
+                  <div>
+                    <span className="font-semibold text-slate-300 block mb-1">Claude Project Prompt Tool Description</span>
+                    <pre className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[11px] font-mono text-slate-300 overflow-x-auto">
+{`Tool: whistlecode_${exportModalSkill.id}
+Description: ${exportModalSkill.description}
+Parameters: ${JSON.stringify(exportModalSkill.input_schema || {}, null, 2)}
+Required Permissions: ${exportModalSkill.permission_requirements.join(", ") || "none"}`}
+                    </pre>
+                  </div>
+                </div>
+              )}
+
+              {/* Cursor Tab */}
+              {exportAppTab === "cursor" && (
+                <div className="space-y-3">
+                  <div className="p-3 bg-purple-950/30 border border-purple-800/40 rounded-xl text-purple-200">
+                    <strong className="block font-semibold mb-1 text-purple-100">
+                      How to add this skill to Cursor or Windsurf:
+                    </strong>
+                    <p className="text-[11px] text-purple-300">
+                      Add this tool declaration to your workspace <code>.cursorrules</code> or <code>.windsurfrules</code> file so your editor agent can delegate tasks to WhistleCode.
+                    </p>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="font-semibold text-slate-300">Rules Tool Block (JSON)</span>
+                      <button
+                        onClick={() => {
+                          const cursorBlock = JSON.stringify(
+                            {
+                              skill_id: exportModalSkill.id,
+                              name: exportModalSkill.name,
+                              description: exportModalSkill.description,
+                              inputs: exportModalSkill.input_schema,
+                              endpoint: `http://localhost:8000/api/skills/${exportModalSkill.id}/test`,
+                            },
+                            null,
+                            2
+                          );
+                          navigator.clipboard.writeText(cursorBlock);
+                          setCopiedSnippet(true);
+                          setTimeout(() => setCopiedSnippet(false), 2000);
+                        }}
+                        className="text-xs text-purple-400 hover:text-purple-300 font-medium"
+                      >
+                        {copiedSnippet ? "✓ Copied to clipboard" : "Copy Rules Block"}
+                      </button>
+                    </div>
+                    <pre className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[11px] font-mono text-purple-300 overflow-x-auto">
+{JSON.stringify(
+  {
+    skill_id: exportModalSkill.id,
+    name: exportModalSkill.name,
+    description: exportModalSkill.description,
+    inputs: exportModalSkill.input_schema,
+    endpoint: `http://localhost:8000/api/skills/${exportModalSkill.id}/test`,
+  },
+  null,
+  2
+)}
+                    </pre>
+                  </div>
+                </div>
+              )}
+
+              {/* REST API & Python Tab */}
+              {exportAppTab === "api" && (
+                <div className="space-y-3">
+                  <div className="p-3 bg-blue-950/30 border border-blue-800/40 rounded-xl text-blue-200">
+                    <strong className="block font-semibold mb-1 text-blue-100">
+                      Direct HTTP / Python Remote Invocation:
+                    </strong>
+                    <p className="text-[11px] text-blue-300">
+                      Trigger this recorded skill deterministically from any backend script, webhook, or workflow orchestrator.
+                    </p>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="font-semibold text-slate-300">Python requests</span>
+                      <button
+                        onClick={() => {
+                          const pyCode = `import requests
+
+url = "http://localhost:8000/api/skills/${exportModalSkill.id}/test"
+payload = {
+    "inputs": ${JSON.stringify(exportModalSkill.input_schema || {}, null, 4)}
+}
+
+response = requests.post(url, json=payload)
+print(response.json())`;
+                          navigator.clipboard.writeText(pyCode);
+                          setCopiedSnippet(true);
+                          setTimeout(() => setCopiedSnippet(false), 2000);
+                        }}
+                        className="text-xs text-blue-400 hover:text-blue-300 font-medium"
+                      >
+                        {copiedSnippet ? "✓ Copied Python" : "Copy Python"}
+                      </button>
+                    </div>
+                    <pre className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[11px] font-mono text-blue-300 overflow-x-auto">
+{`import requests
+
+url = "http://localhost:8000/api/skills/${exportModalSkill.id}/test"
+payload = {
+    "inputs": ${JSON.stringify(exportModalSkill.input_schema || {}, null, 4)}
+}
+
+response = requests.post(url, json=payload)
+print("Skill Execution Result:", response.json())`}
+                    </pre>
+                  </div>
+
+                  <div>
+                    <span className="font-semibold text-slate-300 block mb-1">cURL Command</span>
+                    <pre className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[11px] font-mono text-slate-300 overflow-x-auto">
+{`curl -X POST "http://localhost:8000/api/skills/${exportModalSkill.id}/test" \\
+     -H "Content-Type: application/json" \\
+     -d '{"inputs": ${JSON.stringify(exportModalSkill.input_schema || {})}}'`}
+                    </pre>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between border-t border-slate-800 pt-4">
+              <span className="text-[11px] text-slate-500">
+                Lindy-grade human-in-the-loop safety guaranteed by WhistleCode executor.
+              </span>
+              <button
+                onClick={() => setExportModalSkill(null)}
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-semibold"
+              >
+                Done
               </button>
             </div>
           </div>

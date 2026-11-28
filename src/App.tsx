@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Sidebar } from "./components/Sidebar";
+import { Header } from "./components/Header";
 import { AskAIView } from "./components/views/AskAIView";
 import { OverviewView } from "./components/views/OverviewView";
 import { RecordingStudio } from "./components/recording/RecordingStudio";
@@ -40,18 +41,31 @@ type AskAICommand =
 type AskAIAction = { kind: "new-chat" } | { kind: "open-thread"; threadId: string };
 
 export function App() {
-  const [activeSection, setActiveSection] = useState<AppSection>("Ask AI");
+  const [activeSection, setActiveSection] = useState<AppSection>("Home");
   const [initialGoal, setInitialGoal] = useState("");
   const [currentWorkflow, setCurrentWorkflow] = useState<WorkflowDefinition>(createEmptyWorkflow);
   const [activeApproval, setActiveApproval] = useState<ApprovalRecord | null>(null);
-  const [showWorkspace, setShowWorkspace] = useState(false);
+  const [showWorkspace, setShowWorkspace] = useState(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      return params.get("workspace") === "true" || window.location.hash === "#workspace";
+    }
+    return false;
+  });
   const [recordingPreset, setRecordingPreset] = useState<{ url: string; description: string } | null>(null);
   const [askAICommand, setAskAICommand] = useState<AskAICommand | null>(null);
   const [savedWorkflows, setSavedWorkflows] = useState<WorkflowDefinition[]>([]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = "light";
+    document.documentElement.dataset.theme = "dark";
   }, []);
+
+  const handleReturnHome = () => {
+    setShowWorkspace(false);
+    if (typeof window !== "undefined" && window.location.hash === "#workspace") {
+      window.history.pushState(null, "", window.location.pathname);
+    }
+  };
 
   useEffect(() => {
     if (!showWorkspace) return;
@@ -69,7 +83,7 @@ export function App() {
   const handleWorkflowGenerated = (wf: WorkflowDefinition) => {
     setCurrentWorkflow(wf);
     setActiveApproval(null);
-    setActiveSection("My Workflows");
+    setActiveSection("Workflows");
     setInitialGoal("");
     setRecordingPreset(null);
   };
@@ -95,31 +109,40 @@ export function App() {
   };
 
   if (!showWorkspace) return <LandingPage onLaunch={(prompt) => {
-    setInitialGoal(prompt || "");
-    setActiveSection("Ask AI");
+    if (prompt) {
+      setInitialGoal(prompt);
+      setActiveSection("Ask AI");
+    } else {
+      setActiveSection("Home");
+    }
     setShowWorkspace(true);
   }} />;
 
   return (
-    <div className="app-shell" data-theme="light">
-      {/* 1. LEFT SIDEBAR (Image 1 style) */}
+    <div className="app-shell" data-theme="dark">
+      {/* 1. LEFT SIDEBAR */}
       <Sidebar
         activeSection={activeSection}
         onNavigate={handleNavigate}
         onAskAIAction={handleAskAIAction}
+        onReturnHome={handleReturnHome}
       />
 
       {/* 2. MAIN VIEWPORT */}
       <main className="main-viewport">
-        {/* 1. WORKSPACE / OVERVIEW */}
-        {(activeSection === "Overview" || activeSection === "Workspace") && (
+        <Header
+          activeSection={activeSection}
+          onReturnHome={handleReturnHome}
+        />
+        {/* 1. WORKSPACE / OVERVIEW / HOME */}
+        {(activeSection === "Home" || activeSection === "Overview" || activeSection === "Workspace" || activeSection === "Dashboard") && (
           <OverviewView
             onNavigate={handleNavigate}
             onAskGoal={(goal) => { setInitialGoal(goal); setActiveSection("Ask AI"); }}
             onSelectWorkflow={(wf) => {
               setCurrentWorkflow(wf);
               setActiveApproval(null);
-              setActiveSection("My Workflows");
+              setActiveSection("Workflows");
             }}
           />
         )}
@@ -175,8 +198,8 @@ export function App() {
           <AutomationsView />
         )}
 
-        {/* 3. DISCOVER / WORKFLOW BUILDER (PRESERVED) */}
-        {(activeSection === "My Workflows" || activeSection === "Discover") && (
+        {/* 3. DISCOVER / WORKFLOW BUILDER / PROJECTS (PRESERVED) */}
+        {(activeSection === "Workflows" || activeSection === "My Workflows" || activeSection === "Projects" || activeSection === "Discover") && (
           <WorkflowBuilderView
             workflow={currentWorkflow}
             onWorkflowSaved={handleWorkflowSaved}
@@ -198,7 +221,7 @@ export function App() {
         )}
 
         {/* UNIFIED ACTIVITY CENTER */}
-        {activeSection === "Execution History" && (
+        {(activeSection === "Activity" || activeSection === "Execution History") && (
           <UnifiedActivityCenter
             onInspectRun={(runId) => setActiveSection("Live Run")}
             onNavigateSection={handleNavigate}
@@ -216,7 +239,7 @@ export function App() {
         )}
 
         {/* 6. ACTIVITY & AUDIT TRAIL (PRESERVED) */}
-        {(activeSection === "Activity" || activeSection === "Activity & Audit") && (
+        {activeSection === "Activity & Audit" && (
           <AuditTrailViewer />
         )}
 

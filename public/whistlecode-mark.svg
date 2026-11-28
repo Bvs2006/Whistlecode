@@ -1,5 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 96" fill="none">
-  <path d="M25 52a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z" stroke="#183456" stroke-width="7"/>
-  <path d="M82 17H65v16a29 29 0 1 0 28 29l28-24H91V17Z" stroke="#183456" stroke-width="12" stroke-linejoin="round"/>
-  <circle cx="45" cy="53" r="5" fill="#D77B3D"/><circle cx="60" cy="53" r="5" fill="#D77B3D"/><circle cx="75" cy="53" r="5" fill="#D77B3D"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 110" fill="none">
+  <!-- Antenna Notch -->
+  <path d="M68 11h6v9h-6z" fill="#111612"/>
+  <!-- Main Whistle Body & Mouthpiece -->
+  <path fill-rule="evenodd" clip-rule="evenodd" d="
+    M42 20
+    C29 20 22 28 22 41
+    C26 44 28 49 28 55
+    C28 61 26 66 22 69
+    C22 82 29 90 42 90
+    H96
+    C107 90 114 83 114 74
+    H138
+    C143 74 146 70 146 65
+    V54
+    C146 49 143 45 138 45
+    H136
+    V40
+    C136 38 134 37 132 38
+    L126 42
+    H114
+    C114 29 107 20 96 20
+    Z
+    M114 55
+    C114 52.8 115.8 51 118 51
+    H134
+    C136.2 51 138 52.8 138 55
+    C138 57.2 136.2 59 134 59
+    H118
+    C115.8 59 114 57.2 114 55
+    Z
+  " fill="#111612"/>
+  <!-- Inner Face Screen -->
+  <rect x="34" y="31" width="60" height="48" rx="17" fill="#D4FF32"/>
+  <!-- Eyes -->
+  <rect x="49" y="45" width="6" height="12" rx="3" fill="#111612"/>
+  <rect x="73" y="45" width="6" height="12" rx="3" fill="#111612"/>
+  <!-- Smile -->
+  <path d="M51 64 Q64 74 77 64" stroke="#111612" stroke-width="4.2" stroke-linecap="round" fill="none"/>
 </svg>
