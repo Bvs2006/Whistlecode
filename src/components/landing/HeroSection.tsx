@@ -30,12 +30,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onLaunch }) => {
           </div>
 
           <h1 id="hero-heading" className="wc-hero-title-mono">
-            Your computer history.<br />
-            Open to any AI.
+            Teach tasks once.<br />
+            Automate with control.
           </h1>
 
           <p className="wc-hero-subtitle">
-            Learn from what you do on your computer. WhistleCode records your work to build continuous, repeatable workflows across all your applications — with human approvals at every step.
+            Demonstrate a task in your browser or describe it in plain English. WhistleCode synthesizes transparent, deterministic workflows across your applications — with human approvals at every critical step.
           </p>
 
           <div className="wc-hero-ctas">
