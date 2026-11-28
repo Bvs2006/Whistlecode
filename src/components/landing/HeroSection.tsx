@@ -1,5 +1,4 @@
 import React, { useState, type FormEvent } from "react";
-import { HeroProductPreview } from "./HeroProductPreview";
 import { WhistleLogo } from "../brand/WhistleLogo";
 
 interface HeroSectionProps {
@@ -11,7 +10,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onLaunch }) => {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    onLaunch(prompt.trim());
+    onLaunch(prompt.trim() || undefined);
   };
 
   const handleScrollToHowItWorks = (e: React.MouseEvent) => {
@@ -26,114 +25,61 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onLaunch }) => {
     <section className="wc-hero" id="top" aria-labelledby="hero-heading">
       <div className="wc-container">
         <div className="wc-hero-content">
-          <div style={{ marginBottom: "16px" }}>
-            <WhistleLogo variant="hero" size={26} />
+          <div className="wc-hero-mascot-row">
+            <WhistleLogo variant="monochrome" size={32} />
           </div>
 
-          <div className="wc-badge-eyebrow">
-            <span className="wc-badge-dot" aria-hidden="true" />
-            AI-POWERED AGENTIC AUTOMATION
-          </div>
-
-          <h1 id="hero-heading" className="wc-hero-title">
-            Stop Repeating Tasks. <br />
-            <span className="wc-lime-highlight">Let AI Do the Work.</span>
+          <h1 id="hero-heading" className="wc-hero-title-mono">
+            Your computer history.<br />
+            Open to any AI.
           </h1>
 
           <p className="wc-hero-subtitle">
-            Describe a task in natural language. WHISTLECODE plans the steps, works across your connected applications, and handles repetitive digital tasks while keeping you firmly in control.
+            Learn from what you do on your computer. WhistleCode records your work to build continuous, repeatable workflows across all your applications — with human approvals at every step.
           </p>
 
           <div className="wc-hero-ctas">
             <button
               type="button"
-              className="wc-btn wc-btn-primary"
-              style={{ padding: "14px 28px", fontSize: "1.0625rem" }}
+              className="wc-btn-black-pill"
               onClick={() => onLaunch()}
             >
-              Get Started
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16" aria-hidden="true">
+              Get Started Free
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14" aria-hidden="true">
                 <path d="M3 8h10M9 4l4 4-4 4" />
               </svg>
             </button>
 
             <a
               href="#how-it-works"
-              className="wc-btn wc-btn-secondary"
-              style={{ padding: "14px 28px", fontSize: "1.0625rem" }}
+              className="wc-btn-secondary-pill"
               onClick={handleScrollToHowItWorks}
             >
               See How It Works
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14" aria-hidden="true">
                 <path d="M8 3v10M4 9l4 4 4-4" />
               </svg>
             </a>
           </div>
 
           {/* Quick-Prompt Composer Bar */}
-          <form
-            onSubmit={handleSubmit}
-            style={{
-              maxWidth: "680px",
-              margin: "0 auto 28px auto",
-              display: "flex",
-              gap: "8px",
-              backgroundColor: "var(--wc-surface)",
-              border: "1px solid var(--wc-border)",
-              borderRadius: "12px",
-              padding: "6px 8px 6px 16px",
-              boxShadow: "var(--wc-shadow-md)"
-            }}
-          >
+          <form className="wc-hero-prompt-bar" onSubmit={handleSubmit}>
+            <span className="wc-prompt-icon">✦</span>
             <input
               type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="E.g. Triage support tickets in my browser and draft Slack updates..."
-              style={{
-                flex: 1,
-                background: "transparent",
-                border: "none",
-                color: "#F4F6F2",
-                fontSize: "0.9375rem",
-                outline: "none",
-                fontFamily: "inherit"
-              }}
-              aria-label="Enter a task to automate"
+              placeholder="Describe a workflow, e.g. Triage support tickets in Zendesk and draft Slack updates..."
+              className="wc-hero-prompt-input"
             />
-            <button
-              type="submit"
-              className="wc-btn wc-btn-primary"
-              style={{ padding: "8px 18px", fontSize: "0.875rem" }}
-            >
-              Try in Workspace ↗
+            <button type="submit" className="wc-hero-prompt-submit" aria-label="Send prompt">
+              <span>Automate</span>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12">
+                <path d="M3 8h10M9 4l4 4-4 4" />
+              </svg>
             </button>
           </form>
-
-          <div className="wc-hero-trust-bar">
-            <span className="wc-trust-item">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14" aria-hidden="true">
-                <path d="M3 8l3 3 7-7" />
-              </svg>
-              HMAC cryptographic approval
-            </span>
-            <span className="wc-trust-item">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14" aria-hidden="true">
-                <path d="M3 8l3 3 7-7" />
-              </svg>
-              Local-first sandbox execution
-            </span>
-            <span className="wc-trust-item">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14" aria-hidden="true">
-                <path d="M3 8l3 3 7-7" />
-              </svg>
-              Deterministic postcondition checks
-            </span>
-          </div>
         </div>
-
-        {/* Realistic Product UI Simulation Preview */}
-        <HeroProductPreview />
       </div>
     </section>
   );

@@ -1,112 +1,112 @@
 import React from "react";
+import { WhistleLogo } from "../brand/WhistleLogo";
 
 interface LandingFooterProps {
-  onLaunch: () => void;
+  onLaunch?: () => void;
 }
 
 export const LandingFooter: React.FC<LandingFooterProps> = ({ onLaunch }) => {
-  const handleScroll = (e: React.MouseEvent, id: string) => {
-    e.preventDefault();
-    const el = document.querySelector(id);
-    if (el) el.scrollIntoView({ behavior: "smooth" });
-  };
-
   return (
-    <footer className="wc-footer" role="contentinfo">
+    <footer className="wc-landing-footer-wrapper">
       <div className="wc-container">
-        <div className="wc-footer-grid">
-          <div className="wc-footer-col" style={{ maxWidth: "280px" }}>
-            <a href="#top" className="wc-nav-brand" style={{ marginBottom: "16px", display: "inline-flex" }}>
-              <div className="wc-nav-brand-mark" aria-hidden="true">
-                <img src="/whistlecode-mark.svg" alt="" width={24} height={24} />
-              </div>
-              <span className="wc-nav-brand-text">
-                WHISTLE<span>CODE</span>
-              </span>
+        {/* Pre-Footer Banner */}
+        <div className="wc-pre-footer-banner">
+          <div className="wc-pre-footer-left">
+            <h2 className="wc-pre-footer-title">Build your workflow memory.</h2>
+            <p className="wc-pre-footer-subtitle">
+              Start turning routine work into autonomous, human-approved digital workflows today.
+            </p>
+          </div>
+          <div className="wc-pre-footer-actions">
+            <button
+              type="button"
+              className="wc-btn-black-pill"
+              onClick={onLaunch}
+            >
+              Open WhistleCode
+            </button>
+            <a
+              href="#how-it-works"
+              className="wc-btn-secondary-pill"
+            >
+              Book a Demo
             </a>
-            <p style={{ fontSize: "0.8125rem", color: "var(--wc-text-secondary)", lineHeight: 1.6 }}>
-              The AI-powered agentic automation platform. Automate the work. Stay in control.
+          </div>
+        </div>
+
+        {/* Multi-Column Links Grid */}
+        <div className="wc-footer-links-grid">
+          <div className="wc-footer-brand-col">
+            <div className="wc-footer-brand-lockup">
+              <WhistleLogo size={24} showText={true} />
+            </div>
+            <p className="wc-footer-brand-desc">
+              Deterministic, human-approved agentic automation for continuous enterprise workflows.
             </p>
           </div>
 
           <div className="wc-footer-col">
-            <h4>Product</h4>
-            <ul className="wc-footer-links">
-              <li>
-                <a href="#features" onClick={(e) => handleScroll(e, "#features")}>Features</a>
-              </li>
-              <li>
-                <a href="#how-it-works" onClick={(e) => handleScroll(e, "#how-it-works")}>How It Works</a>
-              </li>
-              <li>
-                <a href="#integrations" onClick={(e) => handleScroll(e, "#integrations")}>Integrations</a>
-              </li>
-              <li>
-                <a href="#use-cases" onClick={(e) => handleScroll(e, "#use-cases")}>Use Cases</a>
-              </li>
+            <div className="wc-footer-col-title">Product</div>
+            <ul className="wc-footer-list">
+              <li><a href="#ask-ai">Ask AI Studio</a></li>
+              <li><a href="#how-it-works">Recording Studio</a></li>
+              <li><a href="#workflow-builder">Workflow Builder</a></li>
+              <li><a href="#features">Connectors & Integrations</a></li>
+              <li><a href="#top">Releases & Changelog</a></li>
             </ul>
           </div>
 
           <div className="wc-footer-col">
-            <h4>Resources</h4>
-            <ul className="wc-footer-links">
-              <li>
-                <button type="button" onClick={onLaunch} style={{ background: "none", border: "none", padding: 0, color: "inherit", cursor: "pointer", font: "inherit" }}>
-                  Workspace Demo
-                </button>
-              </li>
-              <li>
-                <a href="#record-replay" onClick={(e) => handleScroll(e, "#record-replay")}>Recording Studio</a>
-              </li>
-              <li>
-                <a href="#security" onClick={(e) => handleScroll(e, "#security")}>Security Architecture</a>
-              </li>
-              <li>
-                <a href="#faq" onClick={(e) => handleScroll(e, "#faq")}>FAQ</a>
-              </li>
+            <div className="wc-footer-col-title">Resources</div>
+            <ul className="wc-footer-list">
+              <li><a href="#top">Documentation</a></li>
+              <li><a href="#top">API Reference</a></li>
+              <li><a href="#top">Security Architecture</a></li>
+              <li><a href="#top">Community Workflows</a></li>
+              <li><a href="#top">System Status</a></li>
             </ul>
           </div>
 
           <div className="wc-footer-col">
-            <h4>Governance</h4>
-            <ul className="wc-footer-links">
-              <li>
-                <a href="#transparency" onClick={(e) => handleScroll(e, "#transparency")}>Human Approvals</a>
-              </li>
-              <li>
-                <a href="#security" onClick={(e) => handleScroll(e, "#security")}>Audit Trail</a>
-              </li>
-              <li>
-                <a href="#security" onClick={(e) => handleScroll(e, "#security")}>Local Vault</a>
-              </li>
+            <div className="wc-footer-col-title">Company</div>
+            <ul className="wc-footer-list">
+              <li><a href="#top">About</a></li>
+              <li><a href="#top">Blog</a></li>
+              <li><a href="#top">Careers</a></li>
+              <li><a href="#top">Press Kit</a></li>
+              <li><a href="#top">Contact</a></li>
             </ul>
           </div>
 
           <div className="wc-footer-col">
-            <h4>Developer</h4>
-            <ul className="wc-footer-links">
-              <li>
-                <span style={{ color: "var(--wc-lime)", fontSize: "0.75rem", fontWeight: 700 }}>
-                  ● v0.1.0 PREVIEW
-                </span>
-              </li>
-              <li>
-                <span style={{ color: "#66726A", fontSize: "0.75rem" }}>
-                  FastAPI + React 19 + Playwright
-                </span>
-              </li>
+            <div className="wc-footer-col-title">Legal</div>
+            <ul className="wc-footer-list">
+              <li><a href="#top">Privacy Policy</a></li>
+              <li><a href="#top">Terms of Service</a></li>
+              <li><a href="#top">Data Subprocessors</a></li>
+              <li><a href="#top">Compliance & SOC2</a></li>
             </ul>
           </div>
         </div>
 
-        <div className="wc-footer-bottom">
-          <div>© {new Date().getFullYear()} WHISTLECODE. All rights reserved. Built for thoughtful, privacy-first automation.</div>
-          <div style={{ display: "flex", gap: "20px" }}>
-            <span>Privacy-First</span>
-            <span>•</span>
-            <span>Local Vaulting</span>
-            <span>•</span>
-            <span>HMAC Signed</span>
+        {/* Bottom Bar */}
+        <div className="wc-footer-bottom-bar">
+          <span className="wc-footer-copyright">
+            © 2026 WhistleCode, Inc. All rights reserved.
+          </span>
+          <div className="wc-footer-socials">
+            <a href="https://github.com/Bvs2006/Whistlecode" target="_blank" rel="noreferrer" aria-label="GitHub">
+              GitHub
+            </a>
+            <a href="#top" aria-label="Twitter">
+              X / Twitter
+            </a>
+            <a href="#top" aria-label="Discord">
+              Discord
+            </a>
+            <a href="#top" aria-label="LinkedIn">
+              LinkedIn
+            </a>
           </div>
         </div>
       </div>

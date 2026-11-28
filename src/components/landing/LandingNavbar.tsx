@@ -6,11 +6,11 @@ interface LandingNavbarProps {
 }
 
 export const LandingNavbar: React.FC<LandingNavbarProps> = ({ onLaunch }) => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
-    setMobileMenuOpen(false);
+    setMobileOpen(false);
     const target = document.querySelector(href);
     if (target) {
       target.scrollIntoView({ behavior: "smooth" });
@@ -18,112 +18,119 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ onLaunch }) => {
   };
 
   return (
-    <header className="wc-nav" role="banner">
-      <div className="wc-container wc-nav-inner">
-        <a href="#top" className="wc-nav-brand" aria-label="WHISTLECODE Home">
-          <div className="wc-nav-brand-mark" aria-hidden="true">
-            <WhistleLogo size={24} variant="color" />
-          </div>
-          <span className="wc-nav-brand-text">
-            WHISTLE<span>CODE</span>
-          </span>
-        </a>
+    <header className="wc-sticky-header-container" role="banner">
+      <div className="wc-nav-frame-outer">
+        {/* 4 Technical Corner Registration Brackets */}
+        <span className="wc-nav-corner wc-corner-tl" aria-hidden="true" />
+        <span className="wc-nav-corner wc-corner-tr" aria-hidden="true" />
+        <span className="wc-nav-corner wc-corner-bl" aria-hidden="true" />
+        <span className="wc-nav-corner wc-corner-br" aria-hidden="true" />
 
-        <nav className="wc-nav-links" aria-label="Main Navigation">
-          <a href="#product" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#product")}>
+        {/* Floating White Navbar Inner Pill */}
+        <div className="wc-nav-inner-pill">
+          {/* Left: Brand Lockup & Navigation Links */}
+          <div className="wc-nav-left-group">
+            <a href="#top" className="wc-nav-brand-lockup" aria-label="WhistleCode Home">
+              <div className="wc-nav-logo-squircle" aria-hidden="true">
+                <WhistleLogo size={18} />
+              </div>
+              <span className="wc-nav-brand-text">whistlecode</span>
+            </a>
+
+            <nav className="wc-nav-menu-desktop" aria-label="Main Navigation">
+              <a
+                href="#features"
+                className="wc-nav-link-item"
+                onClick={(e) => handleNavClick(e, "#features")}
+              >
+                Pricing
+              </a>
+              <a
+                href="#how-it-works"
+                className="wc-nav-link-item"
+                onClick={(e) => handleNavClick(e, "#how-it-works")}
+              >
+                Enterprise
+              </a>
+              <a
+                href="#ask-ai"
+                className="wc-nav-link-item"
+                onClick={(e) => handleNavClick(e, "#ask-ai")}
+              >
+                Product
+              </a>
+              <a
+                href="#faq"
+                className="wc-nav-link-item"
+                onClick={(e) => handleNavClick(e, "#faq")}
+              >
+                Docs
+              </a>
+            </nav>
+          </div>
+
+          {/* Right: Actions */}
+          <div className="wc-nav-right-group">
+            <button
+              type="button"
+              className="wc-nav-signin-text"
+              onClick={() => onLaunch()}
+            >
+              Sign in
+            </button>
+
+            <button
+              type="button"
+              className="wc-nav-download-btn"
+              onClick={() => onLaunch()}
+            >
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="13" height="13" aria-hidden="true">
+                <path d="M8 2v9M4 8l4 4 4-4M2 14h12" />
+              </svg>
+              <span>Download</span>
+            </button>
+
+            {/* Mobile Toggle */}
+            <button
+              type="button"
+              className="wc-nav-mobile-btn"
+              aria-label="Toggle navigation menu"
+              onClick={() => setMobileOpen(!mobileOpen)}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="18" height="18">
+                {mobileOpen ? (
+                  <path d="M18 6L6 18M6 6l12 12" />
+                ) : (
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                )}
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Dropdown */}
+      {mobileOpen && (
+        <div className="wc-nav-mobile-dropdown">
+          <a href="#features" className="wc-mobile-link" onClick={(e) => handleNavClick(e, "#features")}>
+            Pricing
+          </a>
+          <a href="#how-it-works" className="wc-mobile-link" onClick={(e) => handleNavClick(e, "#how-it-works")}>
+            Enterprise
+          </a>
+          <a href="#ask-ai" className="wc-mobile-link" onClick={(e) => handleNavClick(e, "#ask-ai")}>
             Product
           </a>
-          <a href="#how-it-works" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#how-it-works")}>
-            How It Works
+          <a href="#faq" className="wc-mobile-link" onClick={(e) => handleNavClick(e, "#faq")}>
+            Docs
           </a>
-          <a href="#features" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#features")}>
-            Features
-          </a>
-          <a href="#record-replay" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#record-replay")}>
-            Record & Replay
-          </a>
-          <a href="#integrations" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#integrations")}>
-            Integrations
-          </a>
-          <a href="#transparency" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#transparency")}>
-            Control & Trust
-          </a>
-          <a href="#faq" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#faq")}>
-            FAQ
-          </a>
-        </nav>
-
-        <div className="wc-nav-actions">
-          <button
-            type="button"
-            className="wc-btn wc-btn-ghost"
-            onClick={() => onLaunch()}
-            aria-label="Open WhistleCode Workspace"
-          >
-            Open Workspace
-          </button>
-          <button
-            type="button"
-            className="wc-btn wc-btn-primary"
-            onClick={() => onLaunch()}
-            aria-label="Get Started with WhistleCode"
-          >
-            Get Started
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14" aria-hidden="true">
-              <path d="M3 8h10M9 4l4 4-4 4" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            className="wc-menu-toggle"
-            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20" aria-hidden="true">
-              {mobileMenuOpen ? (
-                <path d="M18 6L6 18M6 6l12 12" />
-              ) : (
-                <path d="M4 6h16M4 12h16M4 18h16" />
-              )}
-            </svg>
-          </button>
+          <div style={{ marginTop: "12px", display: "flex", gap: "10px" }}>
+            <button type="button" className="wc-nav-download-btn" style={{ width: "100%" }} onClick={() => onLaunch()}>
+              Download App
+            </button>
+          </div>
         </div>
-      </div>
-
-      {/* Mobile Drawer */}
-      <div className={`wc-mobile-menu ${mobileMenuOpen ? "is-open" : ""}`} role="dialog" aria-modal="true" aria-label="Mobile Navigation">
-        <a href="#product" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#product")}>
-          Product
-        </a>
-        <a href="#how-it-works" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#how-it-works")}>
-          How It Works
-        </a>
-        <a href="#features" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#features")}>
-          Features
-        </a>
-        <a href="#record-replay" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#record-replay")}>
-          Record & Replay
-        </a>
-        <a href="#integrations" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#integrations")}>
-          Integrations
-        </a>
-        <a href="#transparency" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#transparency")}>
-          Control & Trust
-        </a>
-        <a href="#faq" className="wc-nav-link" onClick={(e) => handleNavClick(e, "#faq")}>
-          FAQ
-        </a>
-        <div style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "10px" }}>
-          <button type="button" className="wc-btn wc-btn-secondary" onClick={() => { setMobileMenuOpen(false); onLaunch(); }}>
-            Open Workspace
-          </button>
-          <button type="button" className="wc-btn wc-btn-primary" onClick={() => { setMobileMenuOpen(false); onLaunch(); }}>
-            Get Started
-          </button>
-        </div>
-      </div>
+      )}
     </header>
   );
 };

@@ -3,95 +3,75 @@ import React, { useState } from "react";
 export const FAQSection: React.FC = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
+  const faqs = [
+    {
+      q: "How does recording work?",
+      a: "When you start a recording, WhistleCode listens for DOM mutations, click coordinates, keyboard inputs, and window context changes. It captures what you do without recording raw video files, generating a clean semantic event trail that compiles directly into an editable automation draft."
+    },
+    {
+      q: "Is my private data secure and local?",
+      a: "Yes. All recorded event coordinates, keystrokes, and session logs are encrypted and stored locally in your workspace SQLite database. Sensitive inputs (like password fields or masked tokens) are automatically omitted by default."
+    },
+    {
+      q: "Can I use my own AI models or keys?",
+      a: "Absolutely. WhistleCode supports BYOK (Bring Your Own Key) for Anthropic Claude, OpenAI GPT-4o, and Google Gemini via OpenRouter or direct APIs. You can also point WhistleCode to a completely offline, local Ollama or vLLM instance."
+    },
+    {
+      q: "What happens when an action needs approval?",
+      a: "Whenever a step involves a write mutation, monetary transaction, or outbound communication (e.g. broadcasting a message or modifying database rows), WhistleCode pauses execution and requests explicit human approval. Approvals can be granted directly in the UI or via Slack/webhook with HMAC cryptographic verification."
+    },
+    {
+      q: "Which applications are supported?",
+      a: "WhistleCode supports all major web browsers (Chrome, Edge, Brave, Safari, Firefox) via CDP listeners, Electron desktop applications, and native operating system windows through PyAutoGUI coordinate observers. Additionally, pre-built API connectors cover Slack, GitHub, Jira, Zendesk, Notion, and Google Workspace."
+    },
+    {
+      q: "How is this different from traditional RPA?",
+      a: "Traditional RPA relies on fragile selectors or brittle screen coordinate scraping that breaks when a button moves by 2 pixels. WhistleCode combines semantic DOM listeners with multimodal vision and LLM reasoning, allowing automations to self-heal when interface layouts change."
+    },
+    {
+      q: "Can I export and share workflows?",
+      a: "Yes. All workflows can be exported as standard YAML or JSON definitions, versioned in Git repositories, and shared across your organization or published to the WhistleCode community registry."
+    },
+    {
+      q: "Does it work across macOS, Windows, and Linux?",
+      a: "Yes. The WhistleCode client and local Python backend run natively on macOS (Apple Silicon and Intel), Windows 10/11, and modern Linux distributions."
+    }
+  ];
+
   const toggle = (idx: number) => {
     setOpenIndex(openIndex === idx ? null : idx);
   };
 
-  const faqs = [
-    {
-      q: "What is WHISTLECODE?",
-      a: "WHISTLECODE is an autonomous, AI-powered agentic automation platform. It turns natural language requests and browser demonstrations into structured, reusable, and deterministic workflows while enforcing cryptographic human approvals."
-    },
-    {
-      q: "How does AI automation work in WHISTLECODE?",
-      a: "An LLM planner (such as Claude 3.5 Sonnet, GPT-4o, or local Ollama) analyzes your prompt and generates a structured plan with pre- and postconditions. Deterministic drivers (Playwright for web browsers, API clients, local filesystem tools) then execute the plan step-by-step."
-    },
-    {
-      q: "Do I need programming knowledge to use it?",
-      a: "No. You can describe your workflow in plain English or use the built-in Recording Studio to demonstrate actions directly in your browser. Power users and engineers can also inspect and edit JSON workflow definitions and parameters."
-    },
-    {
-      q: "Can I connect my existing applications?",
-      a: "Yes. WHISTLECODE integrates with Google Workspace (Docs, Sheets, Drive), Slack, GitHub, Playwright browser sessions, and local filesystem directories. Authentication is managed through OAuth 2.0 and local encrypted token vaults."
-    },
-    {
-      q: "Can I demonstrate a task instead of describing it?",
-      a: "Yes! WHISTLECODE features a dedicated Recording Studio. You perform the task once in a browser window; our engine captures your clicks, navigation, and inputs, and synthesizes them into an editable, reusable workflow."
-    },
-    {
-      q: "Does the agent ask before performing sensitive actions?",
-      a: "Always. Any operation flagged with elevated risk—such as broadcasting messages to channels, modifying production databases, or altering external files—pauses at a cryptographic HMAC approval gate until you explicitly click Approve."
-    },
-    {
-      q: "Can I monitor the agent's execution in real time?",
-      a: "Yes. The Live Run Monitor and Activity Timeline display millisecond durations, active tool calls, sanitized inputs/outputs, and assertions for every single step as it executes."
-    },
-    {
-      q: "What happens when an automation fails?",
-      a: "Execution halts safely without corrupting subsequent steps. WhistleCode highlights the exact failing selector or HTTP status and offers recovery options: edit parameters, retry the step, or re-record the interaction."
-    },
-    {
-      q: "Which applications are currently supported?",
-      a: "Playwright Chromium browser automation and local workspace files are fully functional today. OAuth connectors for Google Workspace, Slack, and GitHub are available in the workspace. Desktop GUI automation is on our active development roadmap."
-    },
-    {
-      q: "How do I get started?",
-      a: "Click 'Get Started' or 'Open Workspace' anywhere on this page. You will immediately enter the Ask AI workspace where you can test your first automation goal without requiring a credit card."
-    }
-  ];
-
   return (
-    <section className="wc-faq" id="faq" aria-labelledby="faq-heading">
+    <section className="wc-faq-section" id="faq" aria-labelledby="faq-heading">
       <div className="wc-container">
-        <div className="wc-section-header">
-          <div className="wc-badge-eyebrow">
-            <span className="wc-badge-dot" aria-hidden="true" />
-            FREQUENTLY ASKED QUESTIONS
-          </div>
-          <h2 id="faq-heading" className="wc-section-title">
-            Everything You Need to Know
+        <div className="wc-faq-header">
+          <div className="wc-tag-eyebrow">FREQUENTLY ASKED QUESTIONS</div>
+          <h2 id="faq-heading" className="wc-faq-title">
+            Straight answers about capture, privacy, reliability, and getting useful work back.
           </h2>
-          <p className="wc-section-subtitle">
-            Clear, honest answers about WHISTLECODE's capabilities, security, and developer preview.
-          </p>
         </div>
 
-        <div className="wc-faq-list" role="region" aria-label="FAQ Accordion">
-          {faqs.map((faq, idx) => {
-            const isOpen = openIndex === idx;
-            const contentId = `faq-content-${idx}`;
-            const headerId = `faq-header-${idx}`;
-
+        <div className="wc-faq-accordion">
+          {faqs.map((faq, index) => {
+            const isOpen = openIndex === index;
             return (
-              <div key={idx} className={`wc-faq-item ${isOpen ? "is-open" : ""}`}>
-                <h3>
-                  <button
-                    type="button"
-                    id={headerId}
-                    aria-expanded={isOpen}
-                    aria-controls={contentId}
-                    className="wc-faq-trigger"
-                    onClick={() => toggle(idx)}
-                  >
-                    <span>{faq.q}</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="wc-faq-chevron" aria-hidden="true">
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
-                  </button>
-                </h3>
+              <div
+                key={faq.q}
+                className={`wc-faq-item ${isOpen ? "is-open" : ""}`}
+              >
+                <button
+                  type="button"
+                  className="wc-faq-question-btn"
+                  onClick={() => toggle(index)}
+                  aria-expanded={isOpen}
+                >
+                  <span className="wc-faq-question-text">{faq.q}</span>
+                  <span className="wc-faq-toggle-icon">{isOpen ? "−" : "+"}</span>
+                </button>
                 {isOpen && (
-                  <div id={contentId} role="region" aria-labelledby={headerId} className="wc-faq-answer">
-                    <p style={{ margin: 0 }}>{faq.a}</p>
+                  <div className="wc-faq-answer">
+                    <p>{faq.a}</p>
                   </div>
                 )}
               </div>
