@@ -47,8 +47,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunch }) => {
         {/* Section 4: The WHISTLECODE Approach */}
         <ApproachSection />
 
+<<<<<<< HEAD
         {/* Section 5: Record Once. Automate Again */}
         <RecordReplaySection />
+=======
+        <section className="feature-section" id="product">
+          <div className="section-intro"><div className="eyebrow"><span className="eyebrow-dot" /> MADE FOR THE WORK YOU REPEAT</div><h2>A routine you<br />can trust.</h2><p>Start with a task you already know. Keep the plan and every decision in view.</p></div>
+          <div className="capability-grid">{capabilities.map((item, index) => <article className={`capability-card capability-${index + 1}`} key={item.title}><div className="capability-icon" aria-hidden="true">0{index + 1}</div><span className="capability-number">WORKFLOW STEP</span><h3>{item.title}</h3><p>{item.text}</p><div className="capability-steps" aria-label={`${item.title}: ${item.steps.join(", then ")}`}>{item.steps.map((step, stepIndex) => <span className="capability-step" key={step}><i aria-hidden="true">{stepIndex + 1}</i>{step}</span>)}</div></article>)}</div>
+        </section>
+>>>>>>> origin/main
 
         {/* Section 6: Key Features */}
         <FeaturesSection />
