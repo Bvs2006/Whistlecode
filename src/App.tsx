@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Sidebar } from "./components/Sidebar";
-import { Header } from "./components/Header";
 import { AskAIView } from "./components/views/AskAIView";
 import { OverviewView } from "./components/views/OverviewView";
 import { RecordingStudio } from "./components/recording/RecordingStudio";
@@ -137,10 +136,6 @@ export function App() {
 
       {/* 2. MAIN VIEWPORT */}
       <main className="main-viewport">
-        <Header
-          activeSection={activeSection}
-          onReturnHome={handleReturnHome}
-        />
         {/* 1. WORKSPACE / OVERVIEW / HOME */}
         {(activeSection === "Home" || activeSection === "Overview" || activeSection === "Workspace" || activeSection === "Dashboard") && (
           <OverviewView
