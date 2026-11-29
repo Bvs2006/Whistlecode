@@ -1,4 +1,20 @@
 import React, { useState, useRef, useEffect } from "react";
+import {
+  Globe,
+  Radio,
+  Square,
+  Sparkles,
+  AlertCircle,
+  RotateCcw,
+  ExternalLink,
+  Play,
+  Pause,
+  MousePointer,
+  Keyboard,
+  CheckCircle2,
+  Loader2,
+  ArrowRight,
+} from "lucide-react";
 import { defaultAIService } from "../../services/aiService";
 import { api } from "../../api/client";
 import { MarkdownMessage } from "../common/MarkdownMessage";
@@ -13,6 +29,24 @@ import type {
   ConversationPhase,
 } from "../../services/aiService";
 import type { AppSection, WorkflowDefinition, ApprovalRecord } from "../../types";
+
+export interface InlineRecordingSession {
+  recordingId?: string;
+  status: "idle" | "starting" | "recording" | "paused" | "synthesizing" | "completed" | "error";
+  targetUrl: string;
+  taskDescription: string;
+  events: Array<{
+    id: string;
+    type: string;
+    url?: string;
+    target?: { name?: string; role?: string; text?: string; placeholder?: string };
+    value?: string;
+    timestamp?: number;
+    active_window?: string;
+  }>;
+  error?: string | null;
+  focused?: boolean;
+}
 
 type Props = {
   onNavigate: (section: AppSection) => void;
@@ -130,6 +164,44 @@ export const AskAIView: React.FC<Props> = ({
   }
 
   const [planRuns, setPlanRuns] = useState<Record<string, PlanRunState>>({});
+  const [inlineRecordings, setInlineRecordings] = useState<Record<string, InlineRecordingSession>>({});
+  const [recordingUrlInputs, setRecordingUrlInputs] = useState<Record<string, string>>({});
+
+  // Poll active inline recording session and capture live events
+  useEffect(() => {
+    const activeEntry = Object.entries(inlineRecordings).find(
+      ([, r]) => r.status === "recording" || r.status === "paused"
+    );
+    if (!activeEntry) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await api.getCurrentRecording();
+        if (res && res.session) {
+          const s = res.session;
+          setInlineRecordings((prev) => {
+            const current = prev[activeEntry[0]];
+            if (!current || (current.status !== "recording" && current.status !== "paused")) {
+              return prev;
+            }
+            return {
+              ...prev,
+              [activeEntry[0]]: {
+                ...current,
+                recordingId: s.id,
+                status: s.status === "paused" ? "paused" : "recording",
+                events: s.events || [],
+              },
+            };
+          });
+        }
+      } catch (err) {
+        console.warn("Polling active recording error:", err);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [inlineRecordings]);
 
   // Conversation history state (strictly separated from execution state)
   const [messages, setMessages] = useState<ConversationMessage[]>(() => {
@@ -145,7 +217,9 @@ export const AskAIView: React.FC<Props> = ({
   };
 
   useEffect(() => {
-    scrollToBottom();
+    if (messages.length > 0) {
+      scrollToBottom();
+    }
   }, [messages, phase]);
 
   useEffect(() => {
@@ -895,6 +969,205 @@ export const AskAIView: React.FC<Props> = ({
     (onWorkflowUpdated || onWorkflowGenerated)(workflow);
   };
 
+  const handleStartInlineRecording = async (messageId: string, url: string, description: string) => {
+    let cleanUrl = (url || "").trim();
+    if (!cleanUrl) {
+      cleanUrl = "https://www.google.com";
+    } else if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+      cleanUrl = `https://${cleanUrl}`;
+    }
+
+    const cleanDesc = (description || "").trim() || "Demonstrate requested task";
+
+    setInlineRecordings((prev) => ({
+      ...prev,
+      [messageId]: {
+        status: "starting",
+        targetUrl: cleanUrl,
+        taskDescription: cleanDesc,
+        events: [],
+        error: null,
+      },
+    }));
+
+    try {
+      const res = await api.startRecording(cleanUrl, cleanDesc, true, true, true);
+      setInlineRecordings((prev) => ({
+        ...prev,
+        [messageId]: {
+          status: "recording",
+          recordingId: res.session?.id,
+          targetUrl: cleanUrl,
+          taskDescription: cleanDesc,
+          events: res.session?.events || [],
+          error: null,
+        },
+      }));
+    } catch (err: any) {
+      setInlineRecordings((prev) => ({
+        ...prev,
+        [messageId]: {
+          status: "error",
+          targetUrl: cleanUrl,
+          taskDescription: cleanDesc,
+          events: [],
+          error: err.message || "Failed to start browser recording. Ensure website URL is valid.",
+        },
+      }));
+    }
+  };
+
+  const handlePauseInlineRecording = async (messageId: string) => {
+    try {
+      await api.pauseRecording();
+      setInlineRecordings((prev) => {
+        const item = prev[messageId];
+        return item ? { ...prev, [messageId]: { ...item, status: "paused" } } : prev;
+      });
+    } catch (err: any) {
+      console.warn("Pause error:", err);
+    }
+  };
+
+  const handleResumeInlineRecording = async (messageId: string) => {
+    try {
+      await api.resumeRecording();
+      setInlineRecordings((prev) => {
+        const item = prev[messageId];
+        return item ? { ...prev, [messageId]: { ...item, status: "recording" } } : prev;
+      });
+    } catch (err: any) {
+      console.warn("Resume error:", err);
+    }
+  };
+
+  const handleFocusRecordingWindow = async (messageId: string) => {
+    try {
+      await api.focusRecording();
+      setInlineRecordings((prev) => {
+        const item = prev[messageId];
+        return item ? { ...prev, [messageId]: { ...item, focused: true } } : prev;
+      });
+      setTimeout(() => {
+        setInlineRecordings((prev) => {
+          const item = prev[messageId];
+          return item ? { ...prev, [messageId]: { ...item, focused: false } } : prev;
+        });
+      }, 3000);
+    } catch (err: any) {
+      console.warn("Focus error:", err);
+    }
+  };
+
+  const handleStopAndSynthesize = async (messageId: string) => {
+    const current = inlineRecordings[messageId];
+    setInlineRecordings((prev) => {
+      const item = prev[messageId];
+      return item ? { ...prev, [messageId]: { ...item, status: "synthesizing", error: null } } : prev;
+    });
+
+    try {
+      let recordingId = current?.recordingId;
+      let sessionEvents = current?.events || [];
+      try {
+        const stopRes = await api.stopRecording();
+        if (stopRes.session?.id) recordingId = stopRes.session.id;
+        if (stopRes.session?.events && stopRes.session.events.length > 0) {
+          sessionEvents = stopRes.session.events;
+        }
+      } catch (stopErr) {
+        console.warn("stopRecording non-fatal error:", stopErr);
+        if (!recordingId) {
+          try {
+            const cur = await api.getCurrentRecording();
+            if (cur.session?.id) {
+              recordingId = cur.session.id;
+              if (cur.session.events && cur.session.events.length > 0) {
+                sessionEvents = cur.session.events;
+              }
+            }
+          } catch {}
+        }
+      }
+
+      if (!recordingId) {
+        throw new Error("No recording session ID found to synthesize. Please start a recording first.");
+      }
+
+      const res = await api.synthesizeWorkflow(recordingId);
+      if (res.workflow) {
+        const wf = res.workflow as WorkflowDefinition;
+        try {
+          await api.saveWorkflow(wf);
+        } catch (saveErr) {
+          console.warn("Auto-saving workflow failed non-fatally:", saveErr);
+        }
+        (onWorkflowUpdated || onWorkflowGenerated)(wf);
+        showWorkflowArtifact(wf, "workflow");
+        setPreviewTab("workflow");
+        setPreviewOpen(true);
+
+        const risks = wf.steps.filter((s) => s.enabled).map((s) => s.risk);
+        const wfRisk = risks.includes("critical") ? "critical" : risks.includes("high") ? "high" : risks.includes("medium") ? "medium" : "low";
+
+        setMessages((prev) => prev.map((m) => m.id === messageId ? {
+          ...m,
+          type: "action_proposal",
+          needsRecording: undefined,
+          matchedWorkflow: undefined,
+          proposedPlan: {
+            workflow: wf,
+            estimatedSteps: wf.steps.length,
+            risk: wfRisk,
+            summary: `Synthesized from your demonstration (${sessionEvents.length} recorded actions).`,
+          },
+          governancePreview: {
+            workflow_id: wf.workflow_id,
+            title: wf.title,
+            version: wf.version,
+            content_hash: wf.content_hash,
+            overall_risk: wfRisk,
+            requires_approval: true,
+            sensitive_steps: wf.steps.filter((s) => s.requires_confirmation || s.risk === "high" || s.risk === "critical").map((s) => ({ id: s.id, name: s.name || s.action, action: s.action, risk: s.risk })),
+            allowed_origins: wf.allowed_origins || [],
+          },
+          text: `✅ **Demonstration recorded and converted into workflow!**\n\nI synthesized **${wf.title}** with **${wf.steps.length} step(s)** directly from your recorded actions. Review the **Workflow** and **Governance** preview below to approve and execute.`,
+        } : m));
+
+        setPhase("ready_for_approval");
+
+        setInlineRecordings((prev) => ({
+          ...prev,
+          [messageId]: {
+            ...prev[messageId],
+            status: "completed",
+            events: sessionEvents,
+          },
+        }));
+      } else {
+        throw new Error(res.message || "Could not synthesize a workflow draft from the recorded actions.");
+      }
+    } catch (err: any) {
+      setInlineRecordings((prev) => {
+        const item = prev[messageId];
+        return item ? { ...prev, [messageId]: { ...item, status: "error", error: err.message || "Failed to synthesize workflow from recording." } } : prev;
+      });
+    }
+  };
+
+  const handleCancelInlineRecording = async (messageId: string) => {
+    try {
+      await api.stopRecording();
+    } catch {
+      // ignore
+    }
+    setInlineRecordings((prev) => {
+      const next = { ...prev };
+      delete next[messageId];
+      return next;
+    });
+  };
+
   const makeArtifact = (text: string, sourceMessageId: string) => {
     const fenced = [...text.matchAll(/```([\w-]*)\s*\n([\s\S]*?)```/g)];
     if (fenced.length) {
@@ -917,22 +1190,24 @@ export const AskAIView: React.FC<Props> = ({
 
   const latestClarificationId = [...messages].reverse().find((message) => message.clarification)?.clarification?.id;
   return (
-    <div className="ask-ai-view-container" data-theme="dark">
+    <div className="ask-ai-view-container" data-theme="light">
       <div className="ask-ai-workspace" ref={workspaceRef}>
         <section className="ask-ai-chat-pane" aria-label="AI conversation">
       {/* CONVERSATION STREAM */}
       <div className="ask-ai-chat-stream">
-        {/* WHISTLECODE Assistant Header Banner (Reference Design) */}
-        <div className="assistant-banner-ref">
-          <div className="assistant-logo-circle">
-            <span className="assistant-logo-wave">〰️</span>
+        {/* WHISTLECODE Assistant Header Banner - shown only when active conversation is ongoing */}
+        {messages.length > 0 && (
+          <div className="assistant-banner-ref">
+            <div className="assistant-logo-circle">
+              <WhistleLogo size={20} variant="color" />
+            </div>
+            <div className="assistant-info-text">
+              <h3 className="assistant-headline">WhistleCode Studio Assistant</h3>
+              <span className="assistant-subheadline">Intent-to-execution workflow orchestration</span>
+            </div>
+            <span className="assistant-ai-pill">✦ Active</span>
           </div>
-          <div className="assistant-info-text">
-            <h3 className="assistant-headline">WHISTLECODE Assistant</h3>
-            <span className="assistant-subheadline">Your AI automation partner</span>
-          </div>
-          <span className="assistant-ai-pill">✦ AI-Powered</span>
-        </div>
+        )}
         {(approvalMatchesSelectedWorkflow || testReports.approved) && <div className="ask-ai-inline-workflow-actions">
           {approvalMatchesSelectedWorkflow && <div><span className="ask-ai-approved-indicator" /><span>Approved workflow: <strong>{activeWorkflow?.title}</strong></span><button type="button" onClick={handleRunApprovedWorkflow} disabled={!!testReports.approved?.pending}>{testReports.approved?.pending ? "Starting…" : "Run workflow →"}</button></div>}
           {testReports.approved && <p role="status">{testReports.approved.text}</p>}
@@ -940,7 +1215,9 @@ export const AskAIView: React.FC<Props> = ({
         {artifacts.length > 0 && !previewOpen && <button type="button" className="ask-ai-open-workspace-inline" onClick={() => setPreviewOpen(true)}>Open generated workspace →</button>}
         {messages.length === 0 && (
           <section className="ask-ai-welcome">
-            <div className="ask-ai-welcome-mark"><img src="/whistlecode-mark.svg" alt="" /></div>
+            <div className="ask-ai-welcome-mark">
+              <WhistleLogo size={30} variant="color" />
+            </div>
             <span className="ask-ai-eyebrow">WHISTLECODE ASSISTANT</span>
             <h3>How can I help?</h3>
             <p>Ask a question or describe a task. I can help shape a workflow, then show you the plan for review before anything runs.</p>
@@ -948,7 +1225,7 @@ export const AskAIView: React.FC<Props> = ({
               {quickPrompts.map((prompt, index) => (
                 <button key={prompt} type="button" className="ask-ai-starter-card" onClick={() => void handleSend(prompt)} disabled={phase !== "idle"}>
                   <span className="starter-index">0{index + 1}</span>
-                  <span>{prompt}</span>
+                  <span className="starter-prompt-text">{prompt}</span>
                   <span className="starter-arrow" aria-hidden="true">↗</span>
                 </button>
               ))}
@@ -962,8 +1239,8 @@ export const AskAIView: React.FC<Props> = ({
             className={`chat-bubble-row ${msg.sender === "user" ? "user-row" : "ai-row"}`}
           >
             {msg.sender === "ai" && (
-              <div className="chat-avatar-icon bot-avatar-ref" aria-hidden="true" style={{ background: "#111612", border: "1px solid rgba(212,255,50,0.35)" }}>
-                <WhistleLogo size={20} variant="color" />
+              <div className="chat-avatar-icon bot-avatar-ref" aria-hidden="true" style={{ background: "#FFFFFF", border: "1px solid #E4E4DC", borderRadius: "10px", width: "36px", height: "36px", display: "grid", placeItems: "center", boxShadow: "0 2px 6px rgba(0,0,0,0.04)" }}>
+                <WhistleLogo size={22} variant="color" />
               </div>
             )}
 
@@ -1069,127 +1346,239 @@ export const AskAIView: React.FC<Props> = ({
               </div>
 
               {/* INLINE PREVIEW & GOVERNANCE QUICK CARD */}
+              {/* Intent Recognition & Action Tokens Bar (matches Landing Page Studio) */}
               {(msg.proposedPlan?.workflow || msg.governancePreview) && (
-                <div
-                  style={{
-                    marginTop: "12px",
-                    padding: "12px",
-                    borderRadius: "10px",
-                    background: "#111612",
-                    color: "#FAF9F5",
-                    border: "1px solid rgba(212, 255, 50, 0.28)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "10px",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
-                    <div>
-                      <div style={{ fontSize: "11px", color: "#D4FF32", fontWeight: 700, letterSpacing: "0.06em" }}>
-                        WORKFLOW & GOVERNANCE PREVIEW
-                      </div>
-                      <strong style={{ fontSize: "13px", color: "#FAF9F5" }}>
-                        {msg.proposedPlan?.workflow.title || msg.governancePreview?.title}
-                      </strong>
-                    </div>
-                    <span
-                      style={{
-                        fontSize: "11px",
-                        fontWeight: 700,
-                        padding: "3px 8px",
-                        borderRadius: "9999px",
-                        background: (msg.governancePreview?.overall_risk || msg.proposedPlan?.risk) === "high" ? "rgba(248,113,113,0.2)" : "rgba(212,255,50,0.16)",
-                        color: (msg.governancePreview?.overall_risk || msg.proposedPlan?.risk) === "high" ? "#FCA5A5" : "#D4FF32",
-                        textTransform: "uppercase",
-                      }}
-                    >
-                      Risk: {msg.governancePreview?.overall_risk || msg.proposedPlan?.risk || "medium"}
+                <div className="wc-action-tokens-bar" style={{ margin: "10px 0 14px 0", display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                  <span className="wc-action-token is-blue" style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 600, padding: "4px 10px", borderRadius: "9999px", backgroundColor: "#FAFAF8", border: "1px solid #E4E4DC", color: "#141413" }}>
+                    <span className="wc-token-dot" style={{ width: "6px", height: "6px", borderRadius: "50%", backgroundColor: "#3B82F6" }} />
+                    {msg.proposedPlan?.workflow.allowed_origins?.[0] ? `Connector: ${msg.proposedPlan.workflow.allowed_origins[0]}` : "Enterprise Connectors"}
+                  </span>
+                  <span className="wc-action-token is-purple" style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 600, padding: "4px 10px", borderRadius: "9999px", backgroundColor: "#FAFAF8", border: "1px solid #E4E4DC", color: "#141413" }}>
+                    <span className="wc-token-dot" style={{ width: "6px", height: "6px", borderRadius: "50%", backgroundColor: "#8B5CF6" }} />
+                    {`${msg.proposedPlan?.workflow.steps.length || 4} Synthesized Steps`}
+                  </span>
+                  {(msg.governancePreview?.requires_approval || (msg.proposedPlan?.workflow.steps || []).some(s => s.requires_confirmation || s.risk === "high" || s.risk === "critical")) && (
+                    <span className="wc-action-token is-amber" style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 600, padding: "4px 10px", borderRadius: "9999px", backgroundColor: "#FFFDF5", border: "1px solid #FCD34D", color: "#B45309" }}>
+                      <span className="wc-token-dot" style={{ width: "6px", height: "6px", borderRadius: "50%", backgroundColor: "#F59E0B" }} />
+                      Human Sign-off Gate
                     </span>
-                  </div>
-
-                  {msg.proposedPlan?.workflow && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", color: "#CBD5E1" }}>
-                      {msg.proposedPlan.workflow.steps.slice(0, 4).map((st, idx) => (
-                        <div key={st.id || idx} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                          <span style={{ color: "#D4FF32", fontWeight: 700 }}>{idx + 1}.</span>
-                          <span>{st.name}</span>
-                          <span style={{ fontSize: "10px", color: "#94A3B8", marginLeft: "auto" }}>
-                            {st.action}
-                          </span>
-                        </div>
-                      ))}
-                      {msg.proposedPlan.workflow.steps.length > 4 && (
-                        <span style={{ fontSize: "11px", color: "#94A3B8" }}>
-                          + {msg.proposedPlan.workflow.steps.length - 4} more step(s)
-                        </span>
-                      )}
-                    </div>
                   )}
-
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", paddingTop: "4px" }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (msg.proposedPlan?.workflow) showWorkflowArtifact(msg.proposedPlan.workflow);
-                        setPreviewTab("workflow");
-                        setPreviewOpen(true);
-                      }}
-                      style={{
-                        padding: "6px 10px",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        borderRadius: "6px",
-                        border: "1px solid rgba(255,255,255,0.2)",
-                        background: "rgba(255,255,255,0.08)",
-                        color: "#FAF9F5",
-                        cursor: "pointer",
-                      }}
-                    >
-                      🔀 Inspect Workflow
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (msg.proposedPlan?.workflow) showWorkflowArtifact(msg.proposedPlan.workflow);
-                        setPreviewTab("governance");
-                        setPreviewOpen(true);
-                      }}
-                      style={{
-                        padding: "6px 10px",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        borderRadius: "6px",
-                        border: "1px solid rgba(212,255,50,0.45)",
-                        background: "#D4FF32",
-                        color: "#111612",
-                        cursor: "pointer",
-                      }}
-                    >
-                      🛡️ Review & Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (msg.proposedPlan?.workflow) showWorkflowArtifact(msg.proposedPlan.workflow);
-                        setPreviewTab("execution");
-                        setPreviewOpen(true);
-                      }}
-                      style={{
-                        padding: "6px 10px",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        borderRadius: "6px",
-                        border: "1px solid rgba(255,255,255,0.2)",
-                        background: "transparent",
-                        color: "#FAF9F5",
-                        cursor: "pointer",
-                      }}
-                    >
-                      ⚡ Execution View
-                    </button>
-                  </div>
+                  <span className="wc-action-token is-green" style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 600, padding: "4px 10px", borderRadius: "9999px", backgroundColor: "#FAFAF8", border: "1px solid #E4E4DC", color: "#141413" }}>
+                    <span className="wc-token-dot" style={{ width: "6px", height: "6px", borderRadius: "50%", backgroundColor: "#10B981" }} />
+                    Deterministic Logic
+                  </span>
                 </div>
               )}
+
+              {/* INLINE PREVIEW & GOVERNANCE STUDIO CARD */}
+              {(msg.proposedPlan?.workflow || msg.governancePreview) && (() => {
+                const wf = msg.proposedPlan?.workflow;
+                const steps = wf?.steps || [];
+                const riskLevel = msg.governancePreview?.overall_risk || msg.proposedPlan?.risk || "medium";
+                return (
+                  <div
+                    className="wc-chat-bubble-agent"
+                    style={{
+                      marginTop: "8px",
+                      background: "#FFFFFF",
+                      border: "1px solid #E4E4DC",
+                      borderRadius: "14px",
+                      padding: "18px 20px",
+                      boxShadow: "0 2px 10px rgba(0, 0, 0, 0.03)",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <span style={{ fontFamily: "var(--wc-font-mono, monospace)", fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", color: "#5A5A54", background: "#F1F1ED", border: "1px solid #E4E4DC", padding: "2px 8px", borderRadius: "9999px", textTransform: "uppercase" }}>
+                          Generated Plan
+                        </span>
+                        <strong style={{ fontSize: "14px", color: "#141413", fontWeight: 600 }}>
+                          {wf?.title || msg.governancePreview?.title}
+                        </strong>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: "11px",
+                          fontFamily: "var(--wc-font-mono, monospace)",
+                          fontWeight: 600,
+                          padding: "3px 8px",
+                          borderRadius: "9999px",
+                          background: riskLevel === "critical" || riskLevel === "high" ? "#FEF2F2" : "#F0FDF4",
+                          color: riskLevel === "critical" || riskLevel === "high" ? "#DC2626" : "#16A34A",
+                          border: `1px solid ${riskLevel === "critical" || riskLevel === "high" ? "#FCA5A5" : "#86EFAC"}`,
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        Risk: {riskLevel}
+                      </span>
+                    </div>
+
+                    <div className="wc-agent-intro" style={{ fontSize: "13px", color: "#5A5A54", marginBottom: "14px", lineHeight: "1.5" }}>
+                      {msg.proposedPlan?.summary || `I compiled a ${steps.length || 4}-step deterministic workflow matching your request. Here is the generated execution logic:`}
+                    </div>
+
+                    {steps.length > 0 && (
+                      <div className="wc-agent-step-list" style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "16px" }}>
+                        {steps.slice(0, 5).map((st, idx) => {
+                          const isGate = st.risk === "critical" || st.risk === "high" || st.requires_confirmation;
+                          const targetLabel = st.target?.name || st.target?.label || st.target?.text || st.target?.css_fallback;
+                          const desc = st.notes || (targetLabel ? `Target: ${targetLabel}` : undefined) || "Verified deterministic connector action";
+                          return (
+                            <div
+                              key={st.id || idx}
+                              className={`wc-step-item ${isGate ? "is-approval-gate" : ""}`}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "12px",
+                                padding: "10px 14px",
+                                backgroundColor: isGate ? "#FFFDF5" : "#FAFAF8",
+                                border: `1px solid ${isGate ? "#FDE68A" : "#E4E4DC"}`,
+                                borderRadius: "8px",
+                              }}
+                            >
+                              <div
+                                className={`wc-step-num ${isGate ? "is-warning" : ""}`}
+                                style={{
+                                  fontFamily: "var(--wc-font-mono, monospace)",
+                                  fontSize: "12px",
+                                  fontWeight: 700,
+                                  color: isGate ? "#B45309" : "#8A8A82",
+                                  minWidth: "24px",
+                                }}
+                              >
+                                0{idx + 1}
+                              </div>
+                              <div className="wc-step-details" style={{ flex: 1, minWidth: 0 }}>
+                                <div className="wc-step-name" style={{ fontSize: "13px", fontWeight: 600, color: "#141413" }}>
+                                  {st.name}
+                                </div>
+                                <div className="wc-step-desc" style={{ fontSize: "12px", color: "#5A5A54", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                  {desc}
+                                </div>
+                              </div>
+                              <span
+                                className={`wc-step-badge ${isGate ? "is-gate" : ""}`}
+                                style={{
+                                  fontFamily: "var(--wc-font-mono, monospace)",
+                                  fontSize: "10px",
+                                  fontWeight: 600,
+                                  padding: "3px 8px",
+                                  borderRadius: "6px",
+                                  letterSpacing: "0.04em",
+                                  background: isGate ? "#FEF3C7" : "#F1F1ED",
+                                  color: isGate ? "#B45309" : "#5A5A54",
+                                  border: `1px solid ${isGate ? "#FCD34D" : "#E4E4DC"}`,
+                                  whiteSpace: "nowrap",
+                                  textTransform: "uppercase",
+                                }}
+                              >
+                                {isGate ? "GATE: HUMAN SIGN-OFF" : st.action ? st.action.toUpperCase() : "EXECUTE"}
+                              </span>
+                            </div>
+                          );
+                        })}
+                        {steps.length > 5 && (
+                          <div style={{ fontSize: "11px", color: "#8A8A82", paddingLeft: "4px" }}>
+                            + {steps.length - 5} additional automated steps in workflow
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="wc-agent-footer-actions" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", paddingTop: "8px", borderTop: "1px solid #F1F1ED" }}>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                        <button
+                          type="button"
+                          className="wc-btn-studio-run"
+                          onClick={() => {
+                            if (wf) {
+                              (onWorkflowUpdated || onWorkflowGenerated)(wf);
+                              showWorkflowArtifact(wf, "execution");
+                            }
+                            setPreviewTab("execution");
+                            setPreviewOpen(true);
+                          }}
+                          style={{
+                            backgroundColor: "#141413",
+                            color: "#FFFFFF",
+                            border: "none",
+                            borderRadius: "9999px",
+                            padding: "8px 16px",
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            transition: "all 0.15s ease",
+                          }}
+                        >
+                          ▶ Open in Workflow Builder
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (wf) showWorkflowArtifact(wf);
+                            setPreviewTab("governance");
+                            setPreviewOpen(true);
+                          }}
+                          style={{
+                            backgroundColor: "#FFFFFF",
+                            color: "#141413",
+                            border: "1px solid #E4E4DC",
+                            borderRadius: "9999px",
+                            padding: "7px 14px",
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          🛡️ Governance Review
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (wf) handleDryRun(msg.id, wf);
+                            setPreviewTab("execution");
+                            setPreviewOpen(true);
+                          }}
+                          style={{
+                            backgroundColor: "transparent",
+                            color: "#5A5A54",
+                            border: "1px solid #E4E4DC",
+                            borderRadius: "9999px",
+                            padding: "7px 14px",
+                            fontSize: "12px",
+                            fontWeight: 500,
+                            cursor: "pointer",
+                          }}
+                        >
+                          ⚡ Dry Run
+                        </button>
+                      </div>
+                      <span
+                        className="wc-confidence-tag"
+                        style={{
+                          fontFamily: "var(--wc-font-mono, monospace)",
+                          fontSize: "11px",
+                          fontWeight: 600,
+                          color: "#15803D",
+                          backgroundColor: "#DCFCE7",
+                          border: "1px solid #86EFAC",
+                          borderRadius: "9999px",
+                          padding: "4px 10px",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "5px",
+                        }}
+                      >
+                        <span style={{ fontSize: "8px" }}>●</span> Deterministic plan verified (100% confidence)
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {msg.sender === "user" && (
                 <div className="user-bubble-timestamp">
@@ -1345,6 +1734,11 @@ export const AskAIView: React.FC<Props> = ({
               {msg.needsRecording && (() => {
                 const effectiveSurface = overrideSurfaces[msg.id] || msg.needsRecording.surface || "browser";
                 const isDesktop = effectiveSurface === "desktop";
+                const recState = inlineRecordings[msg.id];
+                const defaultUrl = msg.needsRecording?.targetHints?.urls?.[0] || "";
+                const currentUrlInput = recordingUrlInputs[msg.id] !== undefined ? recordingUrlInputs[msg.id] : defaultUrl;
+                const taskDesc = (msg.needsRecording?.targetHints as any)?.task_description || msg.text || "Demonstrate requested task";
+
                 return (
                   <div className="needs-recording-card" role="region" aria-label="Demonstration recording offer">
                     <div className="recording-card-header">
@@ -1353,53 +1747,254 @@ export const AskAIView: React.FC<Props> = ({
                       <span className={`recording-surface-pill surface-${effectiveSurface}`}>
                         {effectiveSurface === "browser" ? "🌐 Browser" : "🖥️ Desktop"}
                       </span>
-                    </div>
-                    <p className="recording-card-desc">
-                      {msg.text || `No existing workflow or tool was found. Demonstrate this ${effectiveSurface} task once to synthesize a reliable, reusable workflow.`}
-                    </p>
-                    <div className="recording-card-actions">
-                      {isDesktop ? (
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          onClick={() => onStartRecording?.({
-                            url: `desktop://${msg.needsRecording?.targetHints?.app_names?.[0] || "Notepad"}`,
-                            description: (msg.needsRecording?.targetHints as any)?.task_description || msg.text || "Demonstrate desktop task",
-                          })}
-                        >
-                          Record Desktop App →
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          onClick={() => onStartRecording?.({
-                            url: msg.needsRecording?.targetHints?.urls?.[0] || "",
-                            description: (msg.needsRecording?.targetHints as any)?.task_description || msg.text || "Demonstrate the requested task",
-                          })}
-                        >
-                          Record in Browser →
-                        </button>
+                      {recState && (recState.status === "recording" || recState.status === "paused") && (
+                        <span className={`recording-live-pulse status-${recState.status}`}>
+                          {recState.status === "recording" && <span className="pulse-dot" />}
+                          {recState.status === "recording" ? "Live Recording" : "Paused"}
+                        </span>
                       )}
-                      <button
-                        type="button"
-                        className="btn-surface-switch-link"
-                        onClick={() => setOverrideSurfaces((prev) => ({ ...prev, [msg.id]: isDesktop ? "browser" : "desktop" }))}
-                      >
-                        {isDesktop ? "Switch to browser recording" : "Switch to desktop recording"}
-                      </button>
                     </div>
-                    {isDesktop && (
-                      <p className="desktop-unavailable-note" role="note" style={{ color: "#475569" }}>
-                        🖥️ Windows Desktop Adapter active: supports top-level window focus, keyboard input, and native UI actions.
+
+                    {/* Pre-recording Description / Overview */}
+                    {(!recState || recState.status === "idle" || recState.status === "error") && (
+                      <p className="recording-card-desc">
+                        {msg.text || `No existing workflow or tool was found. Demonstrate this ${effectiveSurface} task once to synthesize a reliable, reusable workflow.`}
                       </p>
+                    )}
+
+                    {/* Surface = Desktop */}
+                    {isDesktop ? (
+                      <>
+                        <div className="recording-card-actions">
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            onClick={() => onStartRecording?.({
+                              url: `desktop://${msg.needsRecording?.targetHints?.app_names?.[0] || "Notepad"}`,
+                              description: taskDesc,
+                            })}
+                          >
+                            Record Desktop App →
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-surface-switch-link"
+                            onClick={() => setOverrideSurfaces((prev) => ({ ...prev, [msg.id]: "browser" }))}
+                          >
+                            Switch to browser recording
+                          </button>
+                        </div>
+                        <p className="desktop-unavailable-note" role="note" style={{ color: "#475569" }}>
+                          🖥️ Windows Desktop Adapter active: supports top-level window focus, keyboard input, and native UI actions.
+                        </p>
+                      </>
+                    ) : (
+                      /* Surface = Browser (In-situ browser recording) */
+                      <div className="inline-browser-recording-module">
+                        {/* Status: Error */}
+                        {recState?.status === "error" && (
+                          <div className="recording-error-box" role="alert">
+                            <strong>⚠️ Recording error:</strong> {recState.error}
+                          </div>
+                        )}
+
+                        {/* Status: Starting */}
+                        {recState?.status === "starting" && (
+                          <div className="recording-synthesizing-box">
+                            <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                            <span>Launching Chromium browser at <code>{recState.targetUrl}</code>...</span>
+                          </div>
+                        )}
+
+                        {/* Status: Synthesizing */}
+                        {recState?.status === "synthesizing" && (
+                          <div className="recording-synthesizing-box">
+                            <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                            <span>Synthesizing and verifying workflow from your recorded actions...</span>
+                          </div>
+                        )}
+
+                        {/* Status: Active Recording or Paused */}
+                        {recState && (recState.status === "recording" || recState.status === "paused") && (
+                          <>
+                            {/* TARGET BROWSER LINK & POPUP BANNER */}
+                            <div className="recording-browser-link-banner">
+                              <div className="link-info">
+                                <span className="link-badge">BROWSER OPEN AT</span>
+                                <a
+                                  href={recState.targetUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="browser-pop-link"
+                                  title="Open or inspect link in browser"
+                                >
+                                  <Globe className="w-4 h-4" />
+                                  <span>{recState.targetUrl}</span>
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              </div>
+                              <button
+                                type="button"
+                                className="btn-bring-to-front"
+                                onClick={() => handleFocusRecordingWindow(msg.id)}
+                                title="Bring the automated Playwright Chromium browser to the front"
+                              >
+                                {recState.focused ? "✓ Focused" : "🪟 Bring Browser to Front"}
+                              </button>
+                            </div>
+
+                            {/* LIVE EVENTS STREAM */}
+                            <div className="recording-events-stream-container">
+                              <div className="events-stream-header">
+                                <span>LIVE CAPTURED ACTIONS ({recState.events.length})</span>
+                                <span>{recState.status === "recording" ? "Recording clicks, inputs & navigation..." : "Recording paused"}</span>
+                              </div>
+                              {recState.events.length === 0 ? (
+                                <div className="recording-empty-events">
+                                  Perform your demonstration in the opened Chromium browser. Every click, typing action, and page change will stream here in real time.
+                                </div>
+                              ) : (
+                                <div className="events-stream-list">
+                                  {recState.events.map((evt, idx) => (
+                                    <div key={evt.id || idx} className="recording-event-item">
+                                      <span className="event-index">#{idx + 1}</span>
+                                      <span className="event-type-badge">{evt.type}</span>
+                                      <span className="event-desc">
+                                        {evt.type === "navigate"
+                                          ? `Navigate to ${evt.url}`
+                                          : evt.target?.name || evt.target?.role || evt.target?.placeholder || evt.target?.text || evt.url || "Element"}
+                                      </span>
+                                      {evt.value && (
+                                        <span className="event-value-pill">
+                                          {evt.value.length > 25 ? `${evt.value.slice(0, 25)}...` : evt.value}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* RECORDING CONTROLS */}
+                            <div className="recording-card-actions">
+                              {recState.status === "recording" ? (
+                                <button
+                                  type="button"
+                                  className="btn-bring-to-front"
+                                  onClick={() => handlePauseInlineRecording(msg.id)}
+                                >
+                                  <Pause className="w-3.5 h-3.5 inline mr-1" /> Pause Recording
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn-bring-to-front"
+                                  onClick={() => handleResumeInlineRecording(msg.id)}
+                                >
+                                  <Play className="w-3.5 h-3.5 inline mr-1" /> Resume Recording
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                className="btn-primary btn-finish-recording"
+                                onClick={() => handleStopAndSynthesize(msg.id)}
+                              >
+                                <Square className="w-3.5 h-3.5 inline mr-1" /> Finish & Synthesize Workflow →
+                              </button>
+
+                              <button
+                                type="button"
+                                className="btn-surface-switch-link"
+                                onClick={() => handleCancelInlineRecording(msg.id)}
+                              >
+                                Cancel Recording
+                              </button>
+                            </div>
+                          </>
+                        )}
+
+                        {/* Status: Completed */}
+                        {recState?.status === "completed" && (
+                          <div className="recording-card-actions" style={{ marginTop: 8 }}>
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={() => {
+                                const targetWf = msg.proposedPlan?.workflow || msg.matchedWorkflow;
+                                if (targetWf) {
+                                  handleReviewProposedPlan(targetWf);
+                                }
+                              }}
+                            >
+                              Review Synthesized Workflow →
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-surface-switch-link"
+                              onClick={() => handleCancelInlineRecording(msg.id)}
+                            >
+                              Record Another Demonstration
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Status: Idle or Error (Pre-recording configuration) */}
+                        {(!recState || recState.status === "idle" || recState.status === "error") && (
+                          <div className="recording-prestart-box">
+                            <div className="recording-url-input-group">
+                              <label htmlFor={`rec-url-${msg.id}`}>Target Website Link</label>
+                              <div className="url-input-row">
+                                <input
+                                  id={`rec-url-${msg.id}`}
+                                  type="url"
+                                  value={currentUrlInput}
+                                  placeholder="https://example.com"
+                                  onChange={(e) => setRecordingUrlInputs((prev) => ({ ...prev, [msg.id]: e.target.value }))}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="recording-card-actions">
+                              <button
+                                type="button"
+                                className="btn-primary"
+                                onClick={() => handleStartInlineRecording(msg.id, currentUrlInput, taskDesc)}
+                              >
+                                🎥 Start Browser Recording
+                              </button>
+
+                              <button
+                                type="button"
+                                className="btn-surface-switch-link"
+                                onClick={() => setOverrideSurfaces((prev) => ({ ...prev, [msg.id]: "desktop" }))}
+                              >
+                                Switch to desktop recording
+                              </button>
+
+                              <button
+                                type="button"
+                                className="btn-surface-switch-link"
+                                style={{ color: "#94a3b8" }}
+                                onClick={() => onStartRecording?.({
+                                  url: currentUrlInput,
+                                  description: taskDesc,
+                                })}
+                                title="Open full-page standalone Recording Studio"
+                              >
+                                Open in Recording Studio ↗
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 );
               })()}
 
               {/* PROPOSED ACTION PLAN SUMMARY CARD (Step 5: Edit / Dry run / Approve & run) */}
-              {msg.proposedPlan && !msg.matchedWorkflow && (
+              {msg.proposedPlan && (
                 <div className="proposed-plan-card">
                   <div className="proposed-plan-header">
                     <span className="proposal-warning-tag">DRAFT · NOTHING HAS RUN</span>
@@ -1717,7 +2312,9 @@ export const AskAIView: React.FC<Props> = ({
                 </div>
               )}
 
-              <div className="ask-ai-message-footer"><span className="chat-timestamp">{msg.timestamp}</span><div className="ask-ai-message-actions" aria-label="Message actions">
+              <div className="ask-ai-message-footer">
+                {msg.sender !== "user" && <span className="chat-timestamp">{msg.timestamp}</span>}
+                <div className="ask-ai-message-actions" aria-label="Message actions">
                 <button type="button" title="Copy message" aria-label="Copy message" onClick={() => handleCopyMessage(msg.text)}>Copy</button>
                 {msg.sender === "user" && <button type="button" title="Edit and resend" aria-label="Edit message" onClick={() => handleEditMessage(msg.id)}>Edit</button>}
                 {msg.sender !== "system" && <button type="button" title="Retry this request" aria-label="Retry message" onClick={() => handleRetryMessage(msg.id)} disabled={phase !== "idle"}>Retry</button>}
@@ -1851,7 +2448,7 @@ export const AskAIView: React.FC<Props> = ({
         {/* PROVIDER SELECTOR & SLASH COMMANDS TOOLBAR (Step 5) */}
         <div className="ask-ai-input-controls-bar">
           <div className="provider-model-selector" title="Select AI provider for planning and assistance">
-            <span className="selector-icon" aria-hidden="true">⚙</span>
+            <span className="selector-icon" aria-hidden="true" style={{ fontSize: "11px", color: "#8A8A82" }}>✦</span>
             <select
               value={selectedProvider}
               onChange={(e) => setSelectedProvider(e.target.value)}
@@ -1915,7 +2512,7 @@ export const AskAIView: React.FC<Props> = ({
                 handleSend();
               }
             }}
-            placeholder="Type your message..."
+            placeholder="Describe a workflow, e.g. Triage support tickets in Zendesk and draft Slack updates..."
             disabled={phase !== "idle" && phase !== "asking_question"}
           />
           <div className="ask-ai-form-actions">

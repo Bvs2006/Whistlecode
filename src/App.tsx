@@ -41,7 +41,14 @@ type AskAICommand =
 type AskAIAction = { kind: "new-chat" } | { kind: "open-thread"; threadId: string };
 
 export function App() {
-  const [activeSection, setActiveSection] = useState<AppSection>("Home");
+  const [activeSection, setActiveSection] = useState<AppSection>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const sec = params.get("section");
+      if (sec) return sec as AppSection;
+    }
+    return "Home";
+  });
   const [initialGoal, setInitialGoal] = useState("");
   const [currentWorkflow, setCurrentWorkflow] = useState<WorkflowDefinition>(createEmptyWorkflow);
   const [activeApproval, setActiveApproval] = useState<ApprovalRecord | null>(null);

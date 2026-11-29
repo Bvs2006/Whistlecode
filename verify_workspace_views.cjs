@@ -57,23 +57,36 @@ server.listen(PORT, '127.0.0.1', async () => {
   console.log(`Server listening at http://127.0.0.1:${PORT}`);
   try {
     const shotPath = path.join(SCREENSHOT_DIR, 'workspace_overview.png');
-    const cmd = `"${CHROME_PATH}" --no-sandbox --disable-gpu --hide-scrollbars --window-size=1440,900 "--screenshot=${shotPath}" "http://127.0.0.1:${PORT}/?workspace=true"`;
+    const cmd = `"${CHROME_PATH}" --no-sandbox --disable-gpu --hide-scrollbars --virtual-time-budget=2000 --window-size=1440,900 "--screenshot=${shotPath}" "http://127.0.0.1:${PORT}/?workspace=true"`;
     console.log('Capturing workspace overview...');
     await runCmd(cmd);
     console.log(`✓ Workspace screenshot saved at ${shotPath}`);
 
-    const domCmd = `"${CHROME_PATH}" --no-sandbox --disable-gpu "--dump-dom" "http://127.0.0.1:${PORT}/?workspace=true"`;
+    // Ask AI Screenshot
+    const askAiShotPath = path.join(SCREENSHOT_DIR, 'ask_ai_view.png');
+    const askAiCmd = `"${CHROME_PATH}" --no-sandbox --disable-gpu --hide-scrollbars --virtual-time-budget=2000 --window-size=1440,900 "--screenshot=${askAiShotPath}" "http://127.0.0.1:${PORT}/?workspace=true&section=Ask%20AI"`;
+    console.log('Capturing Ask AI view...');
+    await runCmd(askAiCmd);
+    console.log(`✓ Ask AI screenshot saved at ${askAiShotPath}`);
+
+    // Also copy to artifacts directory for user viewing
+    const artifactDir = "C:\\Users\\bvsru\\.gemini\\antigravity\\brain\\0e19820d-0901-4aab-9262-624a3584f580";
+    fs.copyFileSync(askAiShotPath, path.join(artifactDir, 'ask_ai_verified.png'));
+
+    const domCmd = `"${CHROME_PATH}" --no-sandbox --disable-gpu "--dump-dom" "http://127.0.0.1:${PORT}/?workspace=true&section=Ask%20AI"`;
     const { stdout: renderedDom } = await runCmd(domCmd);
     
-    console.log('Validating workspace DOM...');
-    const hasSidebar = renderedDom.includes('data-wc-sidebar');
-    const hasHeader = renderedDom.includes('global-top-ribbon');
-    const hasWhatToAutomate = renderedDom.includes('What would you like to automate today?');
+    console.log('Validating Ask AI DOM...');
+    const hasHowCanIHelp = renderedDom.includes('How can I help?');
+    const hasEyebrow = renderedDom.includes('WHISTLECODE ASSISTANT');
+    const hasStarterCards = renderedDom.includes('ask-ai-starter-card');
+    const hasInputBar = renderedDom.includes('ask-ai-input-bar');
 
     console.log('Checks:');
-    console.log(`- Sidebar rendered: ${hasSidebar}`);
-    console.log(`- Header ribbon rendered: ${hasHeader}`);
-    console.log(`- Overview hero rendered: ${hasWhatToAutomate}`);
+    console.log(`- "How can I help?" rendered: ${hasHowCanIHelp}`);
+    console.log(`- "WHISTLECODE ASSISTANT" rendered: ${hasEyebrow}`);
+    console.log(`- Starter prompt cards rendered: ${hasStarterCards}`);
+    console.log(`- Ask AI input bar rendered: ${hasInputBar}`);
 
     server.close();
     process.exit(0);
