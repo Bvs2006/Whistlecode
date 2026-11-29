@@ -237,18 +237,50 @@ svg.h-8, .h-8 { height: 32px !important; min-height: 32px !important; }
   color: #141413 !important;
 }
 
-/* ASK AI VIEW & PREVIEW PANEL (Warm Linen Editorial Style) */
+/* ASK AI VIEW & PREVIEW PANEL (Warm Linen Editorial Style - Full Edge-to-Edge Chat) */
+.main-viewport.is-ask-ai-active,
+.main-viewport:has(.ask-ai-view-container) {
+  overflow: hidden !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  background-color: #F6F6F3 !important;
+}
+
+.main-viewport > .ask-ai-view-container,
 .ask-ai-view-container,
 .ask-ai-view-container[data-theme="light"],
-.ask-ai-view-container[data-theme="dark"],
-.ask-ai-chat-pane,
-.ask-ai-chat-stream {
+.ask-ai-view-container[data-theme="dark"] {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100vh !important;
+  min-height: 100vh !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
   background-color: #F6F6F3 !important;
   color: #141413 !important;
+}
+
+.ask-ai-workspace {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
   border: none !important;
-  border-left: none !important;
-  border-right: none !important;
   box-shadow: none !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
+  background-color: #F6F6F3 !important;
 }
 
 .ask-ai-chat-pane {
@@ -256,13 +288,90 @@ svg.h-8, .h-8 { height: 32px !important; min-height: 32px !important; }
   border-right: none !important;
   border: none !important;
   box-shadow: none !important;
-  max-width: 900px !important;
-  margin: 0 auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
   width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
+  background-color: #F6F6F3 !important;
+  position: relative !important;
 }
 
-.ask-ai-workspace {
-  border: none !important;
+/* Edge-to-edge scroll stream: vertical scrollbar docks on the far right edge of the page */
+.ask-ai-chat-stream,
+.ask-ai-chat-pane > .ask-ai-chat-stream,
+.ask-ai-view-container .ask-ai-chat-stream {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 36px 32px 24px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  flex: 1 1 auto !important;
+  box-sizing: border-box !important;
+  background-color: #F6F6F3 !important;
+  scrollbar-gutter: stable;
+}
+
+/* Polished right-edge scrollbar */
+.ask-ai-chat-stream::-webkit-scrollbar,
+.ask-ai-chat-pane > .ask-ai-chat-stream::-webkit-scrollbar,
+.ask-ai-view-container .ask-ai-chat-stream::-webkit-scrollbar {
+  width: 7px !important;
+}
+
+.ask-ai-chat-stream::-webkit-scrollbar-track,
+.ask-ai-chat-pane > .ask-ai-chat-stream::-webkit-scrollbar-track,
+.ask-ai-view-container .ask-ai-chat-stream::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+.ask-ai-chat-stream::-webkit-scrollbar-thumb,
+.ask-ai-chat-pane > .ask-ai-chat-stream::-webkit-scrollbar-thumb,
+.ask-ai-view-container .ask-ai-chat-stream::-webkit-scrollbar-thumb {
+  background: #D4D4CE !important;
+  border-radius: 9999px !important;
+}
+
+.ask-ai-chat-stream::-webkit-scrollbar-thumb:hover,
+.ask-ai-chat-pane > .ask-ai-chat-stream::-webkit-scrollbar-thumb:hover,
+.ask-ai-view-container .ask-ai-chat-stream::-webkit-scrollbar-thumb:hover {
+  background: #A8A89F !important;
+}
+
+/* Centered Reading Column (Hero, Messages, Workflow cards) */
+.ask-ai-hero-clean,
+.assistant-banner-ref,
+.ask-ai-inline-workflow-actions,
+.ask-ai-view-container .chat-bubble-row,
+.ask-ai-open-workspace-inline {
+  width: 100% !important;
+  max-width: 840px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  box-sizing: border-box !important;
+}
+
+/* Centered Input Composer and Inspiration Row docked cleanly at bottom */
+.ask-ai-inspiration-row,
+.chat-error-banner,
+.ask-ai-input-bar,
+.ask-ai-chat-pane > .ask-ai-input-bar,
+.ask-ai-chat-pane > .quick-suggestions-bar {
+  width: 100% !important;
+  max-width: 840px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  box-sizing: border-box !important;
+}
+
+.ask-ai-input-bar {
+  padding: 0 16px 20px !important;
+  background: transparent !important;
 }
 
 /* OPEN STUDIO WELCOME HERO (Clean, Unboxed, Modern) */

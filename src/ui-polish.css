@@ -255,12 +255,12 @@ select:focus-visible {
 
 
 .ask-ai-lindy-sidebar { display: none !important; }
-.ask-ai-view-container { max-width: none !important; }
-.ask-ai-workspace { width: 100%; }
-.ask-ai-chat-pane { max-width: 980px; margin: 0 auto; border-left: none !important; border-right: none !important; border: none !important; }
-.ask-ai-chat-pane > .ask-ai-chat-stream,
+.ask-ai-view-container { width: 100% !important; max-width: none !important; margin: 0 !important; }
+.ask-ai-workspace { width: 100% !important; max-width: none !important; margin: 0 !important; }
+.ask-ai-chat-pane { width: 100% !important; max-width: none !important; margin: 0 !important; border: none !important; }
+.ask-ai-chat-pane > .ask-ai-chat-stream { width: 100% !important; max-width: none !important; margin: 0 !important; }
 .ask-ai-chat-pane > .quick-suggestions-bar,
-.ask-ai-chat-pane > .ask-ai-input-bar { max-width: 760px; }
+.ask-ai-chat-pane > .ask-ai-input-bar { max-width: 840px; margin: 0 auto; }
 
 .main-viewport > div.h-full.flex.flex-col.bg-slate-950 {
   max-width: 1280px;

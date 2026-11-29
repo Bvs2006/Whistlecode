@@ -135,7 +135,7 @@ export function App() {
       />
 
       {/* 2. MAIN VIEWPORT */}
-      <main className="main-viewport">
+      <main className={`main-viewport ${activeSection === "Ask AI" ? "is-ask-ai-active" : ""}`}>
         {/* 1. WORKSPACE / OVERVIEW / HOME */}
         {(activeSection === "Home" || activeSection === "Overview" || activeSection === "Workspace" || activeSection === "Dashboard") && (
           <OverviewView
