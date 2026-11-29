@@ -1749,9 +1749,9 @@ export const AskAIView: React.FC<Props> = ({
 
                     {/* Pre-recording Description / Overview */}
                     {(!recState || recState.status === "idle" || recState.status === "error") && (
-                      <p className="recording-card-desc">
-                        {msg.text || `No existing workflow or tool was found. Demonstrate this ${effectiveSurface} task once to synthesize a reliable, reusable workflow.`}
-                      </p>
+                      <div className="recording-card-desc">
+                        <MarkdownMessage text={msg.text || `No existing workflow or tool was found. Demonstrate this ${effectiveSurface} task once to synthesize a reliable, reusable workflow.`} />
+                      </div>
                     )}
 
                     {/* Surface = Desktop */}
@@ -1937,6 +1937,7 @@ export const AskAIView: React.FC<Props> = ({
                             <div className="recording-url-input-group">
                               <label htmlFor={`rec-url-${msg.id}`}>Target Website Link</label>
                               <div className="url-input-row">
+                                <span className="url-input-icon" aria-hidden="true">🌐</span>
                                 <input
                                   id={`rec-url-${msg.id}`}
                                   type="url"
@@ -1967,7 +1968,6 @@ export const AskAIView: React.FC<Props> = ({
                               <button
                                 type="button"
                                 className="btn-surface-switch-link"
-                                style={{ color: "#94a3b8" }}
                                 onClick={() => onStartRecording?.({
                                   url: currentUrlInput,
                                   description: taskDesc,
@@ -2314,13 +2314,6 @@ export const AskAIView: React.FC<Props> = ({
                 {msg.artifactId && <button type="button" onClick={() => { setActiveArtifactId(msg.artifactId!); setPreviewOpen(true); }}>View artifact →</button>}
               </div></div>
             </div>
-            {msg.sender === "user" && (
-              <img
-                src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80"
-                alt="Sarah Johnson"
-                className="chat-avatar-user"
-              />
-            )}
           </div>
         ))}
 
