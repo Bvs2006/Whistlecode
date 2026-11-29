@@ -69,7 +69,7 @@ export function Header({ activeSection, onSearch, onReturnHome }: HeaderProps) {
         </div>
 
         <div className="header-avatar-btn">
-          <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#212925", border: "1px solid #303A34", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: 700, color: "var(--wc-lime)" }}>
+          <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#F1F1ED", border: "1px solid #E4E4DC", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: 700, color: "#141413" }}>
             WC
           </div>
         </div>

@@ -57,7 +57,7 @@ export function App() {
   const [savedWorkflows, setSavedWorkflows] = useState<WorkflowDefinition[]>([]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = "dark";
+    document.documentElement.dataset.theme = "light";
   }, []);
 
   const handleReturnHome = () => {
@@ -119,7 +119,7 @@ export function App() {
   }} />;
 
   return (
-    <div className="app-shell" data-theme="dark">
+    <div className="app-shell" data-theme="light">
       {/* 1. LEFT SIDEBAR */}
       <Sidebar
         activeSection={activeSection}

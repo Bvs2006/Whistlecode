@@ -92,7 +92,7 @@ server.listen(PORT, '127.0.0.1', async () => {
       { label: 'Section 2: Hero Title ("Teach tasks once.")', pattern: 'Teach tasks once.' },
       { label: 'Section 2: Hero Title ("Automate with control.")', pattern: 'Automate with control.' },
       { label: 'Section 2: Hero Prompt Bar', pattern: 'Describe a workflow' },
-      { label: 'Section 3: Partners Bar (Google, Microsoft, GitHub, Slack)', pattern: 'Workspace &amp; Sheets' },
+      { label: 'Section 3: Partners Bar (Google, Microsoft, GitHub, Slack, PostgreSQL)', pattern: 'PostgreSQL' },
       { label: 'Section 4: Video Showcase ("Set your AI free to do real work for you.")', pattern: 'Set your AI free to do real work for you.' },
       { label: 'Section 4: Timeline Scrubber Chips ("Jan 24, 15:27:18")', pattern: 'Jan 24, 15:27:18' },
       { label: 'Section 5: Chat & Ask AI Studio ("Ask AI to turn intent into execution.")', pattern: 'Ask AI to turn intent into execution.' },

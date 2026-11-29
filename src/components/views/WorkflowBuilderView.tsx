@@ -115,8 +115,8 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
   return (
     <section
       style={{
-        backgroundColor: "#101312",
-        color: "#F4F6F2",
+        backgroundColor: "#F6F6F3",
+        color: "#141413",
         minHeight: "100%",
         padding: "28px 32px 56px",
         maxWidth: 1200,
@@ -143,8 +143,9 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
               fontSize: 11,
               fontWeight: 700,
               letterSpacing: "0.8px",
-              color: "#C5F467",
+              color: "#141413",
               textTransform: "uppercase",
+              fontFamily: "var(--wc-font-mono, monospace)",
               marginBottom: 6,
             }}
           >
@@ -155,14 +156,14 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
               margin: 0,
               fontSize: 26,
               fontWeight: 700,
-              color: "#F4F6F2",
+              color: "#141413",
               letterSpacing: "-0.5px",
               lineHeight: 1.2,
             }}
           >
             {tab === "editor" ? (draft.title || "Untitled workflow") : "Saved workflows"}
           </h1>
-          <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "#929C95" }}>
+          <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "#5A5A54" }}>
             {tab === "editor"
               ? "Edit the plan and choose which websites it may visit."
               : "Your saved workflows and previous versions."}
@@ -174,11 +175,12 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
             style={{
               fontSize: 12,
               fontWeight: 600,
-              padding: "5px 10px",
+              padding: "5px 12px",
               borderRadius: 16,
-              backgroundColor: dirty ? "rgba(251, 191, 36, 0.12)" : "#191F1C",
-              border: `1px solid ${dirty ? "rgba(251, 191, 36, 0.4)" : "#303A34"}`,
-              color: dirty ? "#FBBF24" : "#929C95",
+              backgroundColor: dirty ? "#FEF3C7" : "#FFFFFF",
+              border: `1px solid ${dirty ? "#FCD34D" : "#E4E4DC"}`,
+              color: dirty ? "#B45309" : "#141413",
+              boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
             }}
           >
             {dirty ? "Unsaved changes" : notice || `Version ${draft.version}`}
@@ -193,13 +195,13 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 7,
-                padding: "9px 18px",
-                borderRadius: 8,
-                backgroundColor: canSave ? "#C5F467" : "#212925",
-                color: canSave ? "#101312" : "#66726A",
+                padding: "9px 20px",
+                borderRadius: 9999,
+                backgroundColor: canSave ? "#141413" : "#E4E4DC",
+                color: canSave ? "#FFFFFF" : "#8A8A82",
                 border: "none",
                 fontSize: 13,
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: canSave ? "pointer" : "not-allowed",
                 transition: "background-color 0.15s ease",
               }}
@@ -218,7 +220,7 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
           display: "flex",
           alignItems: "center",
           gap: 6,
-          borderBottom: "1px solid #303A34",
+          borderBottom: "1px solid #E4E4DC",
           marginBottom: 22,
         }}
       >
@@ -229,8 +231,8 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
             padding: "10px 16px",
             background: "transparent",
             border: "none",
-            borderBottom: tab === "editor" ? "2px solid #C5F467" : "2px solid transparent",
-            color: tab === "editor" ? "#C5F467" : "#929C95",
+            borderBottom: tab === "editor" ? "2px solid #141413" : "2px solid transparent",
+            color: tab === "editor" ? "#141413" : "#5A5A54",
             fontSize: 13.5,
             fontWeight: tab === "editor" ? 600 : 500,
             cursor: "pointer",
@@ -249,8 +251,8 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
             padding: "10px 16px",
             background: "transparent",
             border: "none",
-            borderBottom: tab === "library" ? "2px solid #C5F467" : "2px solid transparent",
-            color: tab === "library" ? "#C5F467" : "#929C95",
+            borderBottom: tab === "library" ? "2px solid #141413" : "2px solid transparent",
+            color: tab === "library" ? "#141413" : "#5A5A54",
             fontSize: 13.5,
             fontWeight: tab === "library" ? 600 : 500,
             cursor: "pointer",
@@ -264,9 +266,9 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
               fontWeight: 700,
               padding: "1px 7px",
               borderRadius: 10,
-              backgroundColor: tab === "library" ? "rgba(197, 244, 103, 0.15)" : "#191F1C",
-              color: tab === "library" ? "#C5F467" : "#929C95",
-              border: "1px solid #303A34",
+              backgroundColor: tab === "library" ? "#141413" : "#F1F1ED",
+              color: tab === "library" ? "#FFFFFF" : "#5A5A54",
+              border: "1px solid #E4E4DC",
             }}
           >
             {saved.length}
@@ -329,11 +331,12 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
           {/* Metadata Form Card */}
           <div
             style={{
-              backgroundColor: "#191F1C",
-              border: "1px solid #303A34",
+              backgroundColor: "#FFFFFF",
+              border: "1px solid #E4E4DC",
               borderRadius: 14,
               padding: "20px 22px",
               marginBottom: 20,
+              boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
             }}
           >
             <div
@@ -350,7 +353,7 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                     display: "block",
                     fontSize: 12.5,
                     fontWeight: 600,
-                    color: "#F4F6F2",
+                    color: "#141413",
                     marginBottom: 7,
                   }}
                 >
@@ -363,9 +366,9 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                     width: "100%",
                     padding: "10px 13px",
                     borderRadius: 8,
-                    backgroundColor: "#141816",
-                    border: "1px solid #303A34",
-                    color: "#F4F6F2",
+                    backgroundColor: "#F1F1ED",
+                    border: "1px solid #E4E4DC",
+                    color: "#141413",
                     fontSize: 13.5,
                     boxSizing: "border-box",
                   }}
@@ -378,7 +381,7 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                     display: "block",
                     fontSize: 12.5,
                     fontWeight: 600,
-                    color: "#F4F6F2",
+                    color: "#141413",
                     marginBottom: 7,
                   }}
                 >
@@ -391,9 +394,9 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                     width: "100%",
                     padding: "10px 13px",
                     borderRadius: 8,
-                    backgroundColor: "#141816",
-                    border: "1px solid #303A34",
-                    color: "#F4F6F2",
+                    backgroundColor: "#F1F1ED",
+                    border: "1px solid #E4E4DC",
+                    color: "#141413",
                     fontSize: 13.5,
                     boxSizing: "border-box",
                   }}
@@ -407,7 +410,7 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                   display: "block",
                   fontSize: 12.5,
                   fontWeight: 600,
-                  color: "#F4F6F2",
+                  color: "#141413",
                   marginBottom: 7,
                 }}
               >
@@ -429,15 +432,15 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                   width: "100%",
                   padding: "10px 13px",
                   borderRadius: 8,
-                  backgroundColor: "#141816",
-                  border: "1px solid #303A34",
-                  color: "#F4F6F2",
+                  backgroundColor: "#F1F1ED",
+                  border: "1px solid #E4E4DC",
+                  color: "#141413",
                   fontSize: 13.5,
                   resize: "vertical",
                   boxSizing: "border-box",
                 }}
               />
-              <small style={{ display: "block", marginTop: 6, fontSize: 12, color: "#929C95" }}>
+              <small style={{ display: "block", marginTop: 6, fontSize: 12, color: "#5A5A54" }}>
                 Use only websites you have reviewed. Approval will be limited to this list.
               </small>
             </div>
@@ -459,12 +462,13 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
               gap: 14,
               marginTop: 20,
               padding: "16px 20px",
-              backgroundColor: "#191F1C",
-              border: "1px solid #303A34",
+              backgroundColor: "#FFFFFF",
+              border: "1px solid #E4E4DC",
               borderRadius: 12,
+              boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
             }}
           >
-            <span style={{ fontSize: 13, color: "#929C95" }}>
+            <span style={{ fontSize: 13, color: "#5A5A54" }}>
               Saving edits creates a new version and clears approval for the previous version.
             </span>
             <button
@@ -475,13 +479,13 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 8,
-                padding: "10px 20px",
-                borderRadius: 8,
-                backgroundColor: draft.steps.some((step) => step.enabled) ? "#C5F467" : "#212925",
-                color: draft.steps.some((step) => step.enabled) ? "#101312" : "#66726A",
+                padding: "10px 22px",
+                borderRadius: 9999,
+                backgroundColor: draft.steps.some((step) => step.enabled) ? "#141413" : "#E4E4DC",
+                color: draft.steps.some((step) => step.enabled) ? "#FFFFFF" : "#8A8A82",
                 border: "none",
                 fontSize: 13.5,
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: draft.steps.some((step) => step.enabled) ? "pointer" : "not-allowed",
               }}
             >
@@ -499,13 +503,14 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
               display: "flex",
               alignItems: "center",
               gap: 10,
-              padding: "0 14px",
-              backgroundColor: "#191F1C",
-              border: "1px solid #303A34",
-              borderRadius: 10,
+              padding: "0 16px",
+              backgroundColor: "#FFFFFF",
+              border: "1px solid #E4E4DC",
+              borderRadius: 9999,
+              boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
             }}
           >
-            <Search size={16} color="#929C95" />
+            <Search size={16} color="#8A8A82" />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -516,14 +521,14 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                 background: "transparent",
                 border: "none",
                 outline: "none",
-                color: "#F4F6F2",
+                color: "#141413",
                 fontSize: 13.5,
               }}
             />
           </div>
 
           {loading ? (
-            <div style={{ padding: 32, textAlign: "center", color: "#929C95", fontSize: 13.5 }}>
+            <div style={{ padding: 32, textAlign: "center", color: "#5A5A54", fontSize: 13.5 }}>
               Loading saved workflows…
             </div>
           ) : filtered.length === 0 ? (
@@ -531,15 +536,15 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
               style={{
                 padding: "36px 24px",
                 textAlign: "center",
-                backgroundColor: "#191F1C",
-                border: "1px dashed #303A34",
+                backgroundColor: "#FFFFFF",
+                border: "1px dashed #E4E4DC",
                 borderRadius: 12,
               }}
             >
-              <b style={{ display: "block", color: "#F4F6F2", fontSize: 15, marginBottom: 6 }}>
+              <b style={{ display: "block", color: "#141413", fontSize: 15, marginBottom: 6 }}>
                 {saved.length ? "No workflows match that search." : "No saved workflows yet."}
               </b>
-              <p style={{ margin: 0, color: "#929C95", fontSize: 13 }}>
+              <p style={{ margin: 0, color: "#5A5A54", fontSize: 13 }}>
                 Save a reviewed plan from the editor to build your library.
               </p>
             </div>
@@ -555,9 +560,10 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                     gap: 16,
                     flexWrap: "wrap",
                     padding: "16px 20px",
-                    backgroundColor: "#191F1C",
-                    border: "1px solid #303A34",
+                    backgroundColor: "#FFFFFF",
+                    border: "1px solid #E4E4DC",
                     borderRadius: 12,
+                    boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "flex-start", gap: 14, flex: 1, minWidth: 240 }}>
@@ -566,9 +572,9 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                         width: 36,
                         height: 36,
                         borderRadius: 9,
-                        backgroundColor: "rgba(197, 244, 103, 0.12)",
-                        border: "1px solid rgba(197, 244, 103, 0.25)",
-                        color: "#C5F467",
+                        backgroundColor: "#F1F1ED",
+                        border: "1px solid #E4E4DC",
+                        color: "#141413",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -578,13 +584,13 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                       <GitBranch size={17} />
                     </span>
                     <div>
-                      <b style={{ display: "block", fontSize: 15, color: "#F4F6F2", marginBottom: 4 }}>
+                      <b style={{ display: "block", fontSize: 15, color: "#141413", marginBottom: 4 }}>
                         {item.title}
                       </b>
-                      <p style={{ margin: "0 0 6px", fontSize: 13, color: "#929C95", lineHeight: 1.4 }}>
+                      <p style={{ margin: "0 0 6px", fontSize: 13, color: "#5A5A54", lineHeight: 1.4 }}>
                         {item.intent}
                       </p>
-                      <small style={{ fontSize: 12, color: "#66726A" }}>
+                      <small style={{ fontSize: 12, color: "#8A8A82" }}>
                         {item.steps.filter((step) => step.enabled).length} enabled steps · v{item.version} ·{" "}
                         {item.allowed_origins.length ? item.allowed_origins.join(", ") : "No websites allowed"}
                       </small>
@@ -599,13 +605,13 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                         display: "inline-flex",
                         alignItems: "center",
                         gap: 6,
-                        padding: "8px 14px",
-                        borderRadius: 8,
-                        backgroundColor: "#C5F467",
-                        color: "#101312",
+                        padding: "8px 16px",
+                        borderRadius: 9999,
+                        backgroundColor: "#141413",
+                        color: "#FFFFFF",
                         border: "none",
                         fontSize: 12.5,
-                        fontWeight: 700,
+                        fontWeight: 600,
                         cursor: "pointer",
                       }}
                     >
@@ -618,11 +624,11 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                         display: "inline-flex",
                         alignItems: "center",
                         gap: 6,
-                        padding: "8px 14px",
-                        borderRadius: 8,
-                        backgroundColor: "#212925",
-                        color: "#F4F6F2",
-                        border: "1px solid #303A34",
+                        padding: "8px 16px",
+                        borderRadius: 9999,
+                        backgroundColor: "#FFFFFF",
+                        color: "#141413",
+                        border: "1px solid #E4E4DC",
                         fontSize: 12.5,
                         fontWeight: 600,
                         cursor: "pointer",
@@ -645,14 +651,15 @@ export const WorkflowBuilderView: React.FC<Props> = ({ workflow, onWorkflowSaved
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 8,
-                padding: "9px 16px",
-                borderRadius: 8,
-                backgroundColor: "#191F1C",
-                color: "#F4F6F2",
-                border: "1px solid #303A34",
+                padding: "9px 18px",
+                borderRadius: 9999,
+                backgroundColor: "#FFFFFF",
+                color: "#141413",
+                border: "1px solid #E4E4DC",
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: loading ? "not-allowed" : "pointer",
+                boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
               }}
             >
               <RefreshCw size={14} /> Refresh library

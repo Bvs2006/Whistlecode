@@ -97,11 +97,11 @@ const AppBadge: React.FC<{ name: string }> = ({ name }) => {
 // Status indicator badge
 const StatusBadge: React.FC<{ status: "active" | "completed" | "waiting" | "failed" | "draft" }> = ({ status }) => {
   const configs = {
-    active: { label: "Active", bg: "rgba(197, 244, 103, 0.12)", border: "#C5F467", text: "#C5F467" },
-    completed: { label: "Completed", bg: "rgba(74, 222, 128, 0.12)", border: "#4ADE80", text: "#4ADE80" },
-    waiting: { label: "Awaiting approval", bg: "rgba(251, 191, 36, 0.12)", border: "#FBBF24", text: "#FBBF24" },
-    failed: { label: "Failed", bg: "rgba(248, 113, 113, 0.12)", border: "#F87171", text: "#F87171" },
-    draft: { label: "Draft", bg: "rgba(146, 156, 149, 0.12)", border: "#929C95", text: "#929C95" },
+    active: { label: "Active", bg: "#DCFCE7", border: "#86EFAC", text: "#15803D" },
+    completed: { label: "Completed", bg: "#EFF6FF", border: "#93C5FD", text: "#1D4ED8" },
+    waiting: { label: "Awaiting approval", bg: "#FEF3C7", border: "#FCD34D", text: "#B45309" },
+    failed: { label: "Failed", bg: "#FEE2E2", border: "#FCA5A5", text: "#B91C1C" },
+    draft: { label: "Draft", bg: "#F1F1ED", border: "#E4E4DC", text: "#5A5A54" },
   };
 
   const current = configs[status] || configs.draft;
@@ -474,8 +474,8 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
   return (
     <div
       style={{
-        backgroundColor: "#101312",
-        color: "#F4F6F2",
+        backgroundColor: "#F6F6F3",
+        color: "#141413",
         minHeight: "100%",
         display: "flex",
         flexDirection: "column",
@@ -499,10 +499,11 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
           style={{
             fontSize: "clamp(28px, 4vw, 42px)",
             fontWeight: 800,
-            color: "#F4F6F2",
+            color: "#141413",
             letterSpacing: "-0.8px",
             lineHeight: 1.15,
             marginBottom: 12,
+            fontFamily: "var(--wc-font-sans, inherit)",
           }}
         >
           What would you like to automate today?
@@ -510,7 +511,7 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
         <p
           style={{
             fontSize: "clamp(14px, 1.5vw, 16px)",
-            color: "#929C95",
+            color: "#5A5A54",
             lineHeight: 1.5,
             margin: "0 auto",
             maxWidth: 620,
@@ -526,9 +527,9 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
             alignItems: "center",
             gap: 4,
             padding: "4px 6px",
-            backgroundColor: "#191F1C",
+            backgroundColor: "#F1F1ED",
             borderRadius: 24,
-            border: "1px solid #303A34",
+            border: "1px solid #E4E4DC",
             marginTop: 20,
           }}
         >
@@ -538,12 +539,13 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
             style={{
               padding: "6px 18px",
               borderRadius: 20,
-              border: activeTab === "home" ? "1px solid #C5F467" : "1px solid transparent",
-              backgroundColor: activeTab === "home" ? "rgba(197, 244, 103, 0.15)" : "transparent",
-              color: activeTab === "home" ? "#C5F467" : "#929C95",
+              border: activeTab === "home" ? "1px solid #141413" : "1px solid transparent",
+              backgroundColor: activeTab === "home" ? "#FFFFFF" : "transparent",
+              color: activeTab === "home" ? "#141413" : "#5A5A54",
               fontSize: 13,
               fontWeight: 600,
               cursor: "pointer",
+              boxShadow: activeTab === "home" ? "0 1px 3px rgba(0, 0, 0, 0.05)" : "none",
               transition: "all 0.15s ease",
             }}
           >
@@ -557,17 +559,17 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
               borderRadius: 20,
               border: "1px solid transparent",
               backgroundColor: "transparent",
-              color: "#929C95",
+              color: "#5A5A54",
               fontSize: 13,
               fontWeight: 500,
               cursor: "pointer",
               transition: "all 0.15s ease",
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.color = "#F4F6F2";
+              e.currentTarget.style.color = "#141413";
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.color = "#929C95";
+              e.currentTarget.style.color = "#5A5A54";
             }}
           >
             Templates
@@ -587,27 +589,27 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
           onSubmit={handleGoalSubmit}
           style={{
             position: "relative",
-            backgroundColor: "#191F1C",
+            backgroundColor: "#FFFFFF",
             borderRadius: 16,
-            border: "1px solid #303A34",
+            border: "1px solid #E4E4DC",
             padding: "16px 20px 14px",
-            boxShadow: "0 8px 32px rgba(0, 0, 0, 0.4)",
+            boxShadow: "0 4px 20px rgba(0, 0, 0, 0.05)",
             transition: "border-color 0.2s, box-shadow 0.2s",
           }}
           onFocusCapture={(e) => {
-            e.currentTarget.style.borderColor = "#C5F467";
-            e.currentTarget.style.boxShadow = "0 0 20px rgba(197, 244, 103, 0.2)";
+            e.currentTarget.style.borderColor = "#141413";
+            e.currentTarget.style.boxShadow = "0 6px 24px rgba(0, 0, 0, 0.08)";
           }}
           onBlurCapture={(e) => {
-            e.currentTarget.style.borderColor = "#303A34";
-            e.currentTarget.style.boxShadow = "0 8px 32px rgba(0, 0, 0, 0.4)";
+            e.currentTarget.style.borderColor = "#E4E4DC";
+            e.currentTarget.style.boxShadow = "0 4px 20px rgba(0, 0, 0, 0.05)";
           }}
         >
           <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
             <Search
               size={20}
               style={{
-                color: "#929C95",
+                color: "#8A8A82",
                 marginTop: 4,
                 flexShrink: 0,
               }}
@@ -618,14 +620,14 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask WHISTLECODE to do something... e.g. Create a Trello card for my new project and notify my team on Discord."
+              placeholder="Ask WhistleCode to do something... e.g. Create a Trello card for my new project and notify my team on Discord."
               rows={3}
               style={{
                 width: "100%",
                 background: "transparent",
                 border: "none",
                 outline: "none",
-                color: "#F4F6F2",
+                color: "#141413",
                 fontSize: 15,
                 lineHeight: 1.5,
                 resize: "none",
@@ -642,13 +644,13 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
               justifyContent: "space-between",
               paddingTop: 12,
               marginTop: 8,
-              borderTop: "1px solid #252D28",
+              borderTop: "1px solid #ECECE6",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#66726A", fontSize: 12 }}>
-              <span>Press <strong style={{ color: "#929C95" }}>Enter ↵</strong> to delegate</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#8A8A82", fontSize: 12 }}>
+              <span>Press <strong style={{ color: "#5A5A54" }}>Enter ↵</strong> to delegate</span>
               <span>•</span>
-              <span><strong style={{ color: "#929C95" }}>Shift + Enter</strong> for new line</span>
+              <span><strong style={{ color: "#5A5A54" }}>Shift + Enter</strong> for new line</span>
             </div>
 
             <button
@@ -658,24 +660,24 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 8,
-                padding: "8px 18px",
-                borderRadius: 8,
-                backgroundColor: !goal.trim() || isSubmitting ? "#212925" : "#C5F467",
-                color: !goal.trim() || isSubmitting ? "#66726A" : "#101312",
+                padding: "8px 20px",
+                borderRadius: 9999,
+                backgroundColor: !goal.trim() || isSubmitting ? "#E4E4DC" : "#141413",
+                color: !goal.trim() || isSubmitting ? "#8A8A82" : "#FFFFFF",
                 border: "none",
                 fontSize: 13,
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: !goal.trim() || isSubmitting ? "not-allowed" : "pointer",
                 transition: "all 0.15s ease",
               }}
               onMouseEnter={(e) => {
                 if (goal.trim() && !isSubmitting) {
-                  e.currentTarget.style.backgroundColor = "#D5FF8A";
+                  e.currentTarget.style.backgroundColor = "#2A2A28";
                 }
               }}
               onMouseLeave={(e) => {
                 if (goal.trim() && !isSubmitting) {
-                  e.currentTarget.style.backgroundColor = "#C5F467";
+                  e.currentTarget.style.backgroundColor = "#141413";
                 }
               }}
             >
@@ -696,8 +698,8 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
             padding: "0 4px",
           }}
         >
-          <span style={{ fontSize: 12, color: "#66726A", display: "flex", alignItems: "center", gap: 4 }}>
-            <Sparkles size={12} color="#C5F467" /> Examples:
+          <span style={{ fontSize: 12, color: "#8A8A82", display: "flex", alignItems: "center", gap: 4 }}>
+            <Sparkles size={12} color="#141413" /> Examples:
           </span>
           {examplePrompts.map((prompt) => (
             <button
@@ -705,25 +707,26 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
               type="button"
               onClick={() => handleExamplePromptClick(prompt)}
               style={{
-                background: "#141816",
-                border: "1px solid #252D28",
-                color: "#929C95",
+                background: "#FFFFFF",
+                border: "1px solid #E4E4DC",
+                color: "#5A5A54",
                 padding: "5px 12px",
                 borderRadius: 16,
                 fontSize: 12,
                 cursor: "pointer",
+                boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
                 transition: "all 0.15s ease",
                 textAlign: "left",
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = "#191F1C";
-                e.currentTarget.style.borderColor = "#C5F467";
-                e.currentTarget.style.color = "#F4F6F2";
+                e.currentTarget.style.backgroundColor = "#F1F1ED";
+                e.currentTarget.style.borderColor = "#141413";
+                e.currentTarget.style.color = "#141413";
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = "#141816";
-                e.currentTarget.style.borderColor = "#252D28";
-                e.currentTarget.style.color = "#929C95";
+                e.currentTarget.style.backgroundColor = "#FFFFFF";
+                e.currentTarget.style.borderColor = "#E4E4DC";
+                e.currentTarget.style.color = "#5A5A54";
               }}
             >
               {prompt}
@@ -772,27 +775,27 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                     width: 54,
                     height: 54,
                     borderRadius: 14,
-                    backgroundColor: "#191F1C",
-                    border: "1px solid #303A34",
+                    backgroundColor: "#FFFFFF",
+                    border: "1px solid #E4E4DC",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "#C5F467",
+                    color: "#141413",
                     marginBottom: 8,
-                    boxShadow: "0 4px 14px rgba(0, 0, 0, 0.25)",
+                    boxShadow: "0 1px 3px rgba(0, 0, 0, 0.04)",
                     transition: "all 0.15s ease",
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = "#212925";
-                    e.currentTarget.style.borderColor = "#C5F467";
+                    e.currentTarget.style.backgroundColor = "#F1F1ED";
+                    e.currentTarget.style.borderColor = "#141413";
                     e.currentTarget.style.transform = "translateY(-2px)";
-                    e.currentTarget.style.boxShadow = "0 6px 18px rgba(197, 244, 103, 0.15)";
+                    e.currentTarget.style.boxShadow = "0 4px 14px rgba(0, 0, 0, 0.06)";
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = "#191F1C";
-                    e.currentTarget.style.borderColor = "#303A34";
+                    e.currentTarget.style.backgroundColor = "#FFFFFF";
+                    e.currentTarget.style.borderColor = "#E4E4DC";
                     e.currentTarget.style.transform = "translateY(0)";
-                    e.currentTarget.style.boxShadow = "0 4px 14px rgba(0, 0, 0, 0.25)";
+                    e.currentTarget.style.boxShadow = "0 1px 3px rgba(0, 0, 0, 0.04)";
                   }}
                 >
                   <Icon size={24} />
@@ -801,7 +804,7 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                   style={{
                     fontSize: 12,
                     fontWeight: 500,
-                    color: "#929C95",
+                    color: "#5A5A54",
                     textAlign: "center",
                     lineHeight: 1.25,
                     maxWidth: 84,
@@ -830,14 +833,14 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
               style={{
                 fontSize: 20,
                 fontWeight: 700,
-                color: "#F4F6F2",
+                color: "#141413",
                 letterSpacing: "-0.4px",
                 margin: 0,
               }}
             >
               Continue where you left off
             </h2>
-            <p style={{ margin: "4px 0 0", fontSize: 13, color: "#929C95" }}>
+            <p style={{ margin: "4px 0 0", fontSize: 13, color: "#5A5A54" }}>
               Saved automation projects and recent task executions.
             </p>
           </div>
@@ -851,16 +854,16 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
               gap: 4,
               background: "transparent",
               border: "none",
-              color: "#C5F467",
+              color: "#141413",
               fontSize: 13,
               fontWeight: 600,
               cursor: "pointer",
-              padding: "6px 10px",
-              borderRadius: 6,
+              padding: "6px 12px",
+              borderRadius: 9999,
               transition: "background-color 0.15s ease",
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = "#191F1C";
+              e.currentTarget.style.backgroundColor = "#F1F1ED";
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = "transparent";
@@ -883,8 +886,8 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
             <div
               key={item.id}
               style={{
-                backgroundColor: "#191F1C",
-                border: "1px solid #303A34",
+                backgroundColor: "#FFFFFF",
+                border: "1px solid #E4E4DC",
                 borderRadius: 14,
                 padding: "20px",
                 display: "flex",
@@ -892,20 +895,18 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                 position: "relative",
                 transition: "all 0.2s ease",
                 cursor: "pointer",
-                boxShadow: "0 4px 20px rgba(0, 0, 0, 0.2)",
+                boxShadow: "0 1px 4px rgba(0, 0, 0, 0.04)",
               }}
               onClick={() => handleOpenWorkflow(item.workflowDef)}
               onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = "#44524A";
-                e.currentTarget.style.backgroundColor = "#1E2622";
+                e.currentTarget.style.borderColor = "#141413";
                 e.currentTarget.style.transform = "translateY(-2px)";
-                e.currentTarget.style.boxShadow = "0 8px 24px rgba(0, 0, 0, 0.35)";
+                e.currentTarget.style.boxShadow = "0 6px 20px rgba(0, 0, 0, 0.06)";
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = "#303A34";
-                e.currentTarget.style.backgroundColor = "#191F1C";
+                e.currentTarget.style.borderColor = "#E4E4DC";
                 e.currentTarget.style.transform = "translateY(0)";
-                e.currentTarget.style.boxShadow = "0 4px 20px rgba(0, 0, 0, 0.2)";
+                e.currentTarget.style.boxShadow = "0 1px 4px rgba(0, 0, 0, 0.04)";
               }}
             >
               {/* Card Header: Apps & 3-dot Menu */}
@@ -935,7 +936,7 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                     style={{
                       background: "transparent",
                       border: "none",
-                      color: "#929C95",
+                      color: "#8A8A82",
                       cursor: "pointer",
                       padding: 4,
                       borderRadius: 4,
@@ -943,8 +944,8 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                       alignItems: "center",
                       justifyContent: "center",
                     }}
-                    onMouseEnter={(e) => (e.currentTarget.style.color = "#F4F6F2")}
-                    onMouseLeave={(e) => (e.currentTarget.style.color = "#929C95")}
+                    onMouseEnter={(e) => (e.currentTarget.style.color = "#141413")}
+                    onMouseLeave={(e) => (e.currentTarget.style.color = "#8A8A82")}
                     title="Workflow actions"
                   >
                     <MoreHorizontal size={18} />
@@ -957,10 +958,10 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                         position: "absolute",
                         right: 0,
                         top: 26,
-                        backgroundColor: "#212925",
-                        border: "1px solid #303A34",
+                        backgroundColor: "#FFFFFF",
+                        border: "1px solid #E4E4DC",
                         borderRadius: 8,
-                        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.5)",
+                        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.08)",
                         width: 160,
                         zIndex: 100,
                         padding: "4px",
@@ -983,15 +984,15 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                           borderRadius: 6,
                           background: "transparent",
                           border: "none",
-                          color: "#F4F6F2",
+                          color: "#141413",
                           fontSize: 12,
                           cursor: "pointer",
                           textAlign: "left",
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#2B3530")}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#F1F1ED")}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
                       >
-                        <FolderOpen size={14} color="#C5F467" /> Open
+                        <FolderOpen size={14} color="#141413" /> Open
                       </button>
 
                       <button
@@ -1008,12 +1009,12 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                           borderRadius: 6,
                           background: "transparent",
                           border: "none",
-                          color: "#F4F6F2",
+                          color: "#141413",
                           fontSize: 12,
                           cursor: "pointer",
                           textAlign: "left",
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#2B3530")}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#F1F1ED")}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
                       >
                         <Edit3 size={14} /> Edit
@@ -1034,12 +1035,12 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                           borderRadius: 6,
                           background: "transparent",
                           border: "none",
-                          color: "#F4F6F2",
+                          color: "#141413",
                           fontSize: 12,
                           cursor: "pointer",
                           textAlign: "left",
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#2B3530")}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#F1F1ED")}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
                       >
                         <Copy size={14} /> Duplicate
@@ -1061,18 +1062,18 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                           borderRadius: 6,
                           background: "transparent",
                           border: "none",
-                          color: "#F4F6F2",
+                          color: "#141413",
                           fontSize: 12,
                           cursor: "pointer",
                           textAlign: "left",
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#2B3530")}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#F1F1ED")}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
                       >
                         <FileCode size={14} /> Rename
                       </button>
 
-                      <div style={{ height: 1, backgroundColor: "#303A34", margin: "2px 0" }} />
+                      <div style={{ height: 1, backgroundColor: "#ECECE6", margin: "2px 0" }} />
 
                       <button
                         type="button"
@@ -1089,12 +1090,12 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                           borderRadius: 6,
                           background: "transparent",
                           border: "none",
-                          color: "#F87171",
+                          color: "#B91C1C",
                           fontSize: 12,
                           cursor: "pointer",
                           textAlign: "left",
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(248, 113, 113, 0.15)")}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#FEE2E2")}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
                       >
                         <Trash2 size={14} /> Delete
@@ -1109,7 +1110,7 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                 style={{
                   fontSize: 16,
                   fontWeight: 700,
-                  color: "#F4F6F2",
+                  color: "#141413",
                   margin: "0 0 6px",
                   lineHeight: 1.3,
                 }}
@@ -1120,7 +1121,7 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
               <p
                 style={{
                   fontSize: 13,
-                  color: "#929C95",
+                  color: "#5A5A54",
                   margin: "0 0 16px",
                   lineHeight: 1.45,
                   flex: 1,
@@ -1140,13 +1141,13 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                   alignItems: "center",
                   justifyContent: "space-between",
                   paddingTop: 12,
-                  borderTop: "1px solid #252D28",
+                  borderTop: "1px solid #ECECE6",
                   fontSize: 12,
                 }}
               >
                 <StatusBadge status={item.status} />
 
-                <span style={{ color: "#66726A" }}>
+                <span style={{ color: "#8A8A82" }}>
                   {item.stepsCount} {item.stepsCount === 1 ? "step" : "steps"} · {item.updatedAt}
                 </span>
               </div>
@@ -1161,7 +1162,7 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
           style={{
             position: "fixed",
             inset: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.7)",
+            backgroundColor: "rgba(0, 0, 0, 0.4)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1172,18 +1173,18 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
         >
           <div
             style={{
-              backgroundColor: "#191F1C",
-              border: "1px solid #303A34",
+              backgroundColor: "#FFFFFF",
+              border: "1px solid #E4E4DC",
               borderRadius: 14,
               padding: 24,
               maxWidth: 420,
               width: "90%",
-              boxShadow: "0 20px 40px rgba(0,0,0,0.6)",
+              boxShadow: "0 20px 40px rgba(0, 0, 0, 0.12)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ margin: "0 0 8px", fontSize: 18, color: "#F4F6F2" }}>Rename Workflow</h3>
-            <p style={{ margin: "0 0 16px", fontSize: 13, color: "#929C95" }}>
+            <h3 style={{ margin: "0 0 8px", fontSize: 18, color: "#141413" }}>Rename Workflow</h3>
+            <p style={{ margin: "0 0 16px", fontSize: 13, color: "#5A5A54" }}>
               Enter a descriptive name for this workflow.
             </p>
             <input
@@ -1194,16 +1195,16 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                 width: "100%",
                 padding: "10px 14px",
                 borderRadius: 8,
-                backgroundColor: "#212925",
-                border: "1px solid #303A34",
-                color: "#F4F6F2",
+                backgroundColor: "#F1F1ED",
+                border: "1px solid #E4E4DC",
+                color: "#141413",
                 fontSize: 14,
                 marginBottom: 20,
                 outline: "none",
                 boxSizing: "border-box",
               }}
-              onFocus={(e) => (e.currentTarget.style.borderColor = "#C5F467")}
-              onBlur={(e) => (e.currentTarget.style.borderColor = "#303A34")}
+              onFocus={(e) => (e.currentTarget.style.borderColor = "#141413")}
+              onBlur={(e) => (e.currentTarget.style.borderColor = "#E4E4DC")}
               autoFocus
             />
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
@@ -1212,10 +1213,10 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                 onClick={() => setRenameTarget(null)}
                 style={{
                   padding: "8px 16px",
-                  borderRadius: 6,
+                  borderRadius: 9999,
                   background: "transparent",
-                  border: "1px solid #303A34",
-                  color: "#929C95",
+                  border: "1px solid #E4E4DC",
+                  color: "#5A5A54",
                   cursor: "pointer",
                   fontSize: 13,
                 }}
@@ -1226,12 +1227,12 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                 type="button"
                 onClick={() => handleRenameWorkflow(renameTarget.id, newTitle)}
                 style={{
-                  padding: "8px 16px",
-                  borderRadius: 6,
-                  background: "#C5F467",
+                  padding: "8px 18px",
+                  borderRadius: 9999,
+                  background: "#141413",
                   border: "none",
-                  color: "#101312",
-                  fontWeight: 700,
+                  color: "#FFFFFF",
+                  fontWeight: 600,
                   cursor: "pointer",
                   fontSize: 13,
                 }}
@@ -1249,7 +1250,7 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
           style={{
             position: "fixed",
             inset: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.7)",
+            backgroundColor: "rgba(0, 0, 0, 0.4)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1260,20 +1261,20 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
         >
           <div
             style={{
-              backgroundColor: "#191F1C",
-              border: "1px solid #F87171",
+              backgroundColor: "#FFFFFF",
+              border: "1px solid #FCA5A5",
               borderRadius: 14,
               padding: 24,
               maxWidth: 420,
               width: "90%",
-              boxShadow: "0 20px 40px rgba(0,0,0,0.6)",
+              boxShadow: "0 20px 40px rgba(0, 0, 0, 0.12)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ margin: "0 0 8px", fontSize: 18, color: "#F87171", display: "flex", alignItems: "center", gap: 8 }}>
+            <h3 style={{ margin: "0 0 8px", fontSize: 18, color: "#B91C1C", display: "flex", alignItems: "center", gap: 8 }}>
               <AlertTriangle size={20} /> Delete Workflow?
             </h3>
-            <p style={{ margin: "0 0 20px", fontSize: 13, color: "#929C95", lineHeight: 1.5 }}>
+            <p style={{ margin: "0 0 20px", fontSize: 13, color: "#5A5A54", lineHeight: 1.5 }}>
               Are you sure you want to delete this workflow? This action will remove its execution history and cannot be undone.
             </p>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
@@ -1282,10 +1283,10 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                 onClick={() => setDeleteConfirmId(null)}
                 style={{
                   padding: "8px 16px",
-                  borderRadius: 6,
+                  borderRadius: 9999,
                   background: "transparent",
-                  border: "1px solid #303A34",
-                  color: "#929C95",
+                  border: "1px solid #E4E4DC",
+                  color: "#5A5A54",
                   cursor: "pointer",
                   fontSize: 13,
                 }}
@@ -1296,12 +1297,12 @@ export const OverviewView: React.FC<Props> = ({ onNavigate, onSelectWorkflow, on
                 type="button"
                 onClick={() => handleDeleteWorkflow(deleteConfirmId)}
                 style={{
-                  padding: "8px 16px",
-                  borderRadius: 6,
-                  background: "#F87171",
+                  padding: "8px 18px",
+                  borderRadius: 9999,
+                  background: "#B91C1C",
                   border: "none",
                   color: "#FFFFFF",
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: "pointer",
                   fontSize: 13,
                 }}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { api } from "../../api/client";
 import { ClarificationModal } from "./ClarificationModal";
 import type { RecordingSession, WorkflowDefinition, ClarificationQuestion } from "../../types";
-import { Globe, Radio, Square, Sparkles, AlertCircle, RotateCcw, ExternalLink } from "lucide-react";
+import { Globe, Radio, Square, Sparkles, AlertCircle, RotateCcw, ExternalLink, Monitor, Download, CheckCircle2 } from "lucide-react";
 
 type Props = {
   onWorkflowGenerated: (wf: WorkflowDefinition) => void;
@@ -16,6 +16,13 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
   const [currentSession, setCurrentSession] = useState<RecordingSession | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Surface Selection: Web Browser vs Desktop Application
+  const [recordingSurface, setRecordingSurface] = useState<"browser" | "desktop">("browser");
+  const [desktopWindows, setDesktopWindows] = useState<Array<{ hwnd: number; title: string; process_name: string }>>([]);
+  const [selectedDesktopApp, setSelectedDesktopApp] = useState("");
+  const [isDesktopRecording, setIsDesktopRecording] = useState(false);
+  const isDesktopApp = typeof window !== "undefined" && (Boolean((window as any).whistlecodeDesktop?.isElectron) || Boolean(window.location.search?.includes("desktop=true")));
 
   // Capture Permissions
   const [captureScreenshots, setCaptureScreenshots] = useState(true);
@@ -36,6 +43,60 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
     setTargetUrl(initialPreset.url);
     setTaskDesc(initialPreset.description);
   }, [initialPreset]);
+
+  // Load desktop windows when desktop surface is selected on desktop app
+  useEffect(() => {
+    if (recordingSurface === "desktop" && isDesktopApp) {
+      api.listDesktopWindows?.().then((res: any) => {
+        if (res?.windows) setDesktopWindows(res.windows);
+      }).catch(() => {});
+    }
+  }, [recordingSurface, isDesktopApp]);
+
+  // Handle Desktop Recording Start
+  const handleStartDesktop = async () => {
+    if (!taskDesc.trim()) {
+      setError("Describe the desktop task you are about to demonstrate.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.startDesktopRecording(selectedDesktopApp || "Desktop App", taskDesc.trim());
+      setIsDesktopRecording(true);
+      if (res?.session) setCurrentSession(res.session);
+    } catch (err: any) {
+      setError(err.message || "Failed to start desktop observation");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle Desktop Recording Stop
+  const handleStopDesktop = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.stopDesktopRecording();
+      setIsDesktopRecording(false);
+      if (res?.session) {
+        setCurrentSession(res.session);
+        // Automatically synthesize workflow from recorded desktop session
+        try {
+          const syn = await api.synthesizeWorkflow(res.session.id, {}, []);
+          if (syn.workflow) {
+            onWorkflowGenerated(syn.workflow);
+          }
+        } catch (se) {
+          console.warn("Could not auto-synthesize desktop session:", se);
+        }
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to stop desktop observation");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Poll current session & active window while recording
   useEffect(() => {
@@ -176,8 +237,8 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
   return (
     <div
       style={{
-        backgroundColor: "#101312",
-        color: "#F4F6F2",
+        backgroundColor: "#F6F6F3",
+        color: "#141413",
         minHeight: "100%",
         padding: "28px 32px 56px",
         maxWidth: 980,
@@ -198,10 +259,10 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: "#F4F6F2", letterSpacing: "-0.4px" }}>
+          <h2 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: "#141413", letterSpacing: "-0.4px" }}>
             Teach a task
           </h2>
-          <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "#929C95", lineHeight: 1.5, maxWidth: 620 }}>
+          <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "#5A5A54", lineHeight: 1.5, maxWidth: 620 }}>
             Record a real task on a website. WhistleCode captures the actions and turns them into an editable workflow.
           </p>
         </div>
@@ -211,13 +272,14 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
             display: "inline-flex",
             alignItems: "center",
             gap: 8,
-            padding: "6px 12px",
+            padding: "6px 14px",
             borderRadius: 20,
-            backgroundColor: isRecording ? "rgba(248, 113, 113, 0.12)" : "#191F1C",
-            border: `1px solid ${isRecording ? "#F87171" : "#303A34"}`,
-            color: isRecording ? "#F87171" : currentSession?.status === "stopped" ? "#C5F467" : "#929C95",
+            backgroundColor: isRecording ? "#FEF2F2" : "#FFFFFF",
+            border: `1px solid ${isRecording ? "#FCA5A5" : "#E4E4DC"}`,
+            color: isRecording ? "#B91C1C" : currentSession?.status === "stopped" ? "#15803D" : "#5A5A54",
             fontSize: 12,
             fontWeight: 600,
+            boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
           }}
         >
           <span
@@ -225,13 +287,306 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
               width: 7,
               height: 7,
               borderRadius: "50%",
-              backgroundColor: isRecording ? "#F87171" : currentSession?.status === "stopped" ? "#C5F467" : "#4ADE80",
+              backgroundColor: isRecording ? "#EF4444" : currentSession?.status === "stopped" ? "#16A34A" : "#16A34A",
             }}
           />
           {isRecording ? "Recording · browser open" : currentSession?.status === "stopped" ? "Ready to review" : "Ready to record"}
         </div>
       </div>
 
+      {/* Surface Selector: Web Browser vs Desktop Windows Application */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          marginBottom: 20,
+          backgroundColor: "#F1F1ED",
+          padding: 4,
+          borderRadius: 10,
+          border: "1px solid #E4E4DC",
+          width: "fit-content",
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => { setRecordingSurface("browser"); setError(null); }}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "8px 16px",
+            borderRadius: 7,
+            backgroundColor: recordingSurface === "browser" ? "#141413" : "transparent",
+            color: recordingSurface === "browser" ? "#FFFFFF" : "#5A5A54",
+            fontWeight: recordingSurface === "browser" ? 600 : 500,
+            fontSize: 13,
+            border: "none",
+            cursor: "pointer",
+            transition: "all 0.15s ease",
+          }}
+        >
+          <Globe size={15} />
+          <span>Web Browser</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => { setRecordingSurface("desktop"); setError(null); }}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "8px 16px",
+            borderRadius: 7,
+            backgroundColor: recordingSurface === "desktop" ? "#141413" : "transparent",
+            color: recordingSurface === "desktop" ? "#FFFFFF" : "#5A5A54",
+            fontWeight: recordingSurface === "desktop" ? 600 : 500,
+            fontSize: 13,
+            border: "none",
+            cursor: "pointer",
+            transition: "all 0.15s ease",
+          }}
+        >
+          <Monitor size={15} />
+          <span>Desktop Application (Windows)</span>
+          {isDesktopApp ? (
+            <span style={{ fontSize: 10, padding: "2px 6px", borderRadius: 4, backgroundColor: "#DCFCE7", color: "#15803D", fontWeight: 700 }}>
+              ACTIVE
+            </span>
+          ) : (
+            <span style={{ fontSize: 10, padding: "2px 6px", borderRadius: 4, backgroundColor: "#FEF3C7", color: "#B45309", fontWeight: 600 }}>
+              APP NEEDED
+            </span>
+          )}
+        </button>
+      </div>
+
+      {recordingSurface === "desktop" && !isDesktopApp ? (
+        <div
+          style={{
+            backgroundColor: "#191F1C",
+            border: "1px solid #303A34",
+            borderRadius: 14,
+            padding: "36px 32px",
+            textAlign: "center",
+            marginBottom: 24,
+          }}
+        >
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 16,
+              backgroundColor: "rgba(197, 244, 103, 0.12)",
+              border: "1px solid rgba(197, 244, 103, 0.3)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              margin: "0 auto 16px",
+              color: "#C5F467",
+            }}
+          >
+            <Monitor size={28} />
+          </div>
+          <h3 style={{ fontSize: 18, fontWeight: 700, color: "#F4F6F2", marginBottom: 8, letterSpacing: "-0.3px" }}>
+            Automate Windows Desktop Applications
+          </h3>
+          <p style={{ fontSize: 13.5, color: "#929C95", maxWidth: 540, margin: "0 auto 20px", lineHeight: 1.6 }}>
+            Web browsers run in an isolated sandbox and cannot observe or automate native Windows applications (like Microsoft Excel, Terminal, Slack, or File Explorer).
+            <br />
+            <strong>Download the WhistleCode Desktop Application for Windows</strong> to record and automate native desktop workflows directly on your machine.
+          </p>
+          <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap", marginBottom: 24 }}>
+            <a
+              href="https://github.com/WhistleCode/desktop/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                padding: "11px 22px",
+                backgroundColor: "#C5F467",
+                color: "#101312",
+                borderRadius: 8,
+                fontWeight: 700,
+                fontSize: 13.5,
+                textDecoration: "none",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                boxShadow: "0 4px 14px rgba(197, 244, 103, 0.25)",
+              }}
+            >
+              <Download size={16} />
+              <span>Download WhistleCode for Windows</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => setRecordingSurface("browser")}
+              style={{
+                padding: "11px 18px",
+                backgroundColor: "#141816",
+                border: "1px solid #303A34",
+                color: "#CBD5E1",
+                borderRadius: 8,
+                fontSize: 13.5,
+                cursor: "pointer",
+              }}
+            >
+              Record Web Browser Instead
+            </button>
+          </div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 12,
+              maxWidth: 620,
+              margin: "0 auto",
+              textAlign: "left",
+              paddingTop: 20,
+              borderTop: "1px solid #252D28",
+            }}
+          >
+            <div style={{ fontSize: 12, color: "#929C95" }}>
+              <strong style={{ color: "#F4F6F2", display: "block", marginBottom: 2 }}>Excel & Finance</strong>
+              Automate multi-sheet calculations & exports.
+            </div>
+            <div style={{ fontSize: 12, color: "#929C95" }}>
+              <strong style={{ color: "#F4F6F2", display: "block", marginBottom: 2 }}>Terminal & Scripts</strong>
+              Verify builds, PowerShell & CLI commands.
+            </div>
+            <div style={{ fontSize: 12, color: "#929C95" }}>
+              <strong style={{ color: "#F4F6F2", display: "block", marginBottom: 2 }}>Cross-App Workflows</strong>
+              Copy from web forms directly into desktop tools.
+            </div>
+          </div>
+        </div>
+      ) : recordingSurface === "desktop" && isDesktopApp ? (
+        /* Native Desktop Recording UI when running inside Desktop App */
+        <div
+          style={{
+            backgroundColor: "#191F1C",
+            border: "1px solid #303A34",
+            borderRadius: 14,
+            padding: "22px 24px",
+            marginBottom: 20,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Monitor size={16} color="#C5F467" />
+              <span style={{ fontSize: 13, fontWeight: 700, color: "#F4F6F2" }}>
+                Native Windows Application Observation
+              </span>
+            </div>
+            <span style={{ fontSize: 11, fontFamily: "monospace", color: "#C5F467", padding: "2px 8px", borderRadius: 4, backgroundColor: "rgba(197, 244, 103, 0.12)", border: "1px solid rgba(197, 244, 103, 0.3)" }}>
+              {isDesktopRecording ? "OBSERVING ACTIVE" : "WIN32 READY"}
+            </span>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginBottom: 16 }}>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#F4F6F2", marginBottom: 8 }}>
+                Select Active Windows Application
+              </label>
+              <select
+                value={selectedDesktopApp}
+                onChange={(e) => setSelectedDesktopApp(e.target.value)}
+                disabled={isDesktopRecording}
+                style={{
+                  width: "100%",
+                  padding: "10px 14px",
+                  fontSize: 13.5,
+                  backgroundColor: "#141816",
+                  border: "1px solid #303A34",
+                  borderRadius: 8,
+                  color: "#F4F6F2",
+                  boxSizing: "border-box",
+                }}
+              >
+                <option value="">(All Open Windows & Desktop)</option>
+                {desktopWindows.map((win) => (
+                  <option key={win.hwnd} value={win.process_name}>
+                    {win.process_name} — {win.title.slice(0, 45)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#F4F6F2", marginBottom: 8 }}>
+                Describe Desktop Task to Demonstrate
+              </label>
+              <textarea
+                value={taskDesc}
+                onChange={(e) => setTaskDesc(e.target.value)}
+                placeholder="Example: Open invoice spreadsheet in Excel, copy transaction totals, and paste into reconciliation report."
+                rows={2}
+                disabled={isDesktopRecording}
+                style={{
+                  width: "100%",
+                  padding: "10px 14px",
+                  fontSize: 13.5,
+                  backgroundColor: "#141816",
+                  border: "1px solid #303A34",
+                  borderRadius: 8,
+                  color: "#F4F6F2",
+                  resize: "vertical",
+                  boxSizing: "border-box",
+                }}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 12 }}>
+            {!isDesktopRecording ? (
+              <button
+                type="button"
+                onClick={handleStartDesktop}
+                disabled={loading}
+                style={{
+                  padding: "10px 22px",
+                  backgroundColor: "#C5F467",
+                  color: "#101312",
+                  borderRadius: 8,
+                  fontWeight: 700,
+                  fontSize: 13.5,
+                  border: "none",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <Radio size={16} />
+                <span>Start Desktop Demonstration</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStopDesktop}
+                disabled={loading}
+                style={{
+                  padding: "10px 22px",
+                  backgroundColor: "#F87171",
+                  color: "#101312",
+                  borderRadius: 8,
+                  fontWeight: 700,
+                  fontSize: 13.5,
+                  border: "none",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <Square size={16} />
+                <span>Stop Desktop Recording & Synthesize</span>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Regular Web Browser Recording */
+        <>
       {/* Compact 3-Step Guide */}
       <div
         style={{
@@ -376,11 +731,12 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
       {/* Main Setup Card */}
       <div
         style={{
-          backgroundColor: "#191F1C",
-          border: "1px solid #303A34",
+          backgroundColor: "#FFFFFF",
+          border: "1px solid #E4E4DC",
           borderRadius: 14,
           padding: "22px 24px",
           marginBottom: 20,
+          boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
         }}
       >
         {/* Subtle Scope Meta Row */}
@@ -393,25 +749,25 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
             gap: 12,
             paddingBottom: 16,
             marginBottom: 18,
-            borderBottom: "1px solid #252D28",
+            borderBottom: "1px solid #ECECE6",
             fontSize: 12,
-            color: "#929C95",
+            color: "#5A5A54",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Globe size={14} color="#C5F467" />
+            <Globe size={14} color="#141413" />
             <span>Scope:</span>
-            <strong style={{ color: "#F4F6F2", fontWeight: 600 }}>
+            <strong style={{ color: "#141413", fontWeight: 600 }}>
               {currentSession?.target_url || targetUrl || "No website selected"}
             </strong>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <span>
-              Steps: <strong style={{ color: "#F4F6F2" }}>{currentSession?.events?.length || 0}</strong>
+              Steps: <strong style={{ color: "#141413" }}>{currentSession?.events?.length || 0}</strong>
               {isRecording ? " · live" : ""}
             </span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#929C95" }}>
-              <RotateCcw size={12} color="#C5F467" /> Reusable in Ask AI
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#5A5A54" }}>
+              <RotateCcw size={12} color="#141413" /> Reusable in Ask AI
             </span>
           </div>
         </div>
@@ -431,7 +787,7 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
                 display: "block",
                 fontSize: 12.5,
                 fontWeight: 600,
-                color: "#F4F6F2",
+                color: "#141413",
                 marginBottom: 8,
               }}
             >
@@ -447,10 +803,10 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
                 width: "100%",
                 padding: "10px 14px",
                 fontSize: 13.5,
-                backgroundColor: "#141816",
-                border: "1px solid #303A34",
+                backgroundColor: "#F1F1ED",
+                border: "1px solid #E4E4DC",
                 borderRadius: 8,
-                color: "#F4F6F2",
+                color: "#141413",
                 boxSizing: "border-box",
               }}
             />
@@ -462,7 +818,7 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
                 display: "block",
                 fontSize: 12.5,
                 fontWeight: 600,
-                color: "#F4F6F2",
+                color: "#141413",
                 marginBottom: 8,
               }}
             >
@@ -478,10 +834,10 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
                 width: "100%",
                 padding: "10px 14px",
                 fontSize: 13.5,
-                backgroundColor: "#141816",
-                border: "1px solid #303A34",
+                backgroundColor: "#F1F1ED",
+                border: "1px solid #E4E4DC",
                 borderRadius: 8,
-                color: "#F4F6F2",
+                color: "#141413",
                 resize: "vertical",
                 boxSizing: "border-box",
               }}
@@ -498,7 +854,7 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
             flexWrap: "wrap",
             gap: 14,
             paddingTop: 16,
-            borderTop: "1px solid #252D28",
+            borderTop: "1px solid #ECECE6",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
@@ -514,7 +870,7 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
                   alignItems: "center",
                   gap: 8,
                   fontSize: 12.5,
-                  color: perm.checked ? "#F4F6F2" : "#929C95",
+                  color: perm.checked ? "#141413" : "#5A5A54",
                   cursor: isRecording ? "not-allowed" : "pointer",
                   userSelect: "none",
                 }}
@@ -524,7 +880,7 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
                   checked={perm.checked}
                   onChange={(e) => perm.setter(e.target.checked)}
                   disabled={isRecording}
-                  style={{ accentColor: "#C5F467", width: 15, height: 15, cursor: "pointer" }}
+                  style={{ accentColor: "#141413", width: 15, height: 15, cursor: "pointer" }}
                 />
                 <span>{perm.label}</span>
               </label>
@@ -541,13 +897,13 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 8,
-                  padding: "10px 20px",
-                  borderRadius: 8,
-                  backgroundColor: "#C5F467",
-                  color: "#101312",
+                  padding: "10px 22px",
+                  borderRadius: 9999,
+                  backgroundColor: "#141413",
+                  color: "#FFFFFF",
                   border: "none",
                   fontSize: 13.5,
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: loading ? "not-allowed" : "pointer",
                   opacity: loading ? 0.6 : 1,
                 }}
@@ -570,13 +926,13 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 8,
-                    padding: "10px 18px",
-                    borderRadius: 8,
-                    backgroundColor: "#C5F467",
-                    color: "#101312",
+                    padding: "10px 20px",
+                    borderRadius: 9999,
+                    backgroundColor: "#141413",
+                    color: "#FFFFFF",
                     border: "none",
                     fontSize: 13.5,
-                    fontWeight: 700,
+                    fontWeight: 600,
                     cursor: "pointer",
                   }}
                   title="Bring the Chrome for Testing window to the front"
@@ -594,12 +950,12 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
                     alignItems: "center",
                     gap: 8,
                     padding: "10px 20px",
-                    borderRadius: 8,
-                    backgroundColor: "#F87171",
-                    color: "#101312",
+                    borderRadius: 9999,
+                    backgroundColor: "#EF4444",
+                    color: "#FFFFFF",
                     border: "none",
                     fontSize: 13.5,
-                    fontWeight: 700,
+                    fontWeight: 600,
                     cursor: loading ? "not-allowed" : "pointer",
                   }}
                 >
@@ -618,14 +974,15 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 8,
-                  padding: "10px 18px",
-                  borderRadius: 8,
-                  backgroundColor: "#212925",
-                  color: "#C5F467",
-                  border: "1px solid #C5F467",
+                  padding: "10px 20px",
+                  borderRadius: 9999,
+                  backgroundColor: "#FFFFFF",
+                  color: "#141413",
+                  border: "1px solid #E4E4DC",
                   fontSize: 13.5,
                   fontWeight: 600,
                   cursor: loading ? "not-allowed" : "pointer",
+                  boxShadow: "0 1px 3px rgba(0, 0, 0, 0.04)",
                 }}
               >
                 <Sparkles size={15} />
@@ -639,17 +996,18 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
       {/* Captured Actions Section */}
       <div
         style={{
-          backgroundColor: "#191F1C",
-          border: "1px solid #303A34",
+          backgroundColor: "#FFFFFF",
+          border: "1px solid #E4E4DC",
           borderRadius: 14,
           padding: "20px 24px",
+          boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
         }}
       >
         <div style={{ marginBottom: 14 }}>
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#F4F6F2" }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#141413" }}>
             Captured website actions ({currentSession?.events?.length || 0})
           </h3>
-          <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#929C95" }}>
+          <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#5A5A54" }}>
             Sensitive values are masked or left out of the workflow draft.
           </p>
         </div>
@@ -659,10 +1017,10 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
             style={{
               padding: "28px 20px",
               borderRadius: 10,
-              backgroundColor: "#141816",
-              border: "1px dashed #303A34",
+              backgroundColor: "#F1F1ED",
+              border: "1px dashed #E4E4DC",
               textAlign: "center",
-              color: "#929C95",
+              color: "#5A5A54",
               fontSize: 13,
             }}
           >
@@ -726,6 +1084,8 @@ export const RecordingStudio: React.FC<Props> = ({ onWorkflowGenerated, initialP
           </div>
         )}
       </div>
+      </>
+      )}
 
       {/* CLARIFICATION DIALOGUE MODAL */}
       {showClarificationModal && (

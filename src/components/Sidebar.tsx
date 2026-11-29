@@ -96,8 +96,8 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
         top: 0,
         display: "flex",
         flexDirection: "column",
-        background: "#101312",
-        borderRight: "1px solid #303A34",
+        background: "#FBFBFA",
+        borderRight: "1px solid #E4E4DC",
         padding: collapsed ? "14px 10px" : "14px 12px",
         boxSizing: "border-box",
         transition: "width .2s cubic-bezier(.4,0,.2,1), min-width .2s cubic-bezier(.4,0,.2,1), max-width .2s cubic-bezier(.4,0,.2,1), padding .2s",
@@ -114,7 +114,7 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
           justifyContent: collapsed ? "center" : "space-between",
           gap: 10,
           padding: collapsed ? "6px 0 14px" : "6px 6px 14px",
-          borderBottom: "1px solid #1C2420",
+          borderBottom: "1px solid #ECECE6",
           marginBottom: 16,
           flexShrink: 0,
         }}
@@ -135,40 +135,41 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
             transition: "background .15s",
             minWidth: 0,
           }}
-          title={onReturnHome ? "Return to landing page" : "WHISTLECODE"}
+          title={onReturnHome ? "Return to landing page" : "WhistleCode"}
         >
-          {/* Logo box */}
+          {/* Logo box matching LandingNavbar squircle */}
           <div
             style={{
               width: 32,
               height: 32,
               borderRadius: 8,
-              background: "linear-gradient(135deg, #161D19 0%, #1A2320 100%)",
-              border: "1px solid #2A3430",
+              background: "#F1F1ED",
+              border: "1px solid #E4E4DC",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
-              boxShadow: "0 0 12px rgba(197,244,103,.08)",
+              boxShadow: "0 1px 3px rgba(0, 0, 0, 0.04)",
             }}
           >
-            <WhistleLogo size={19} variant="color" />
+            <WhistleLogo size={19} variant="monochrome" />
           </div>
 
           {!collapsed && (
             <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
               <span style={{
-                color: "#E8ECE9",
+                color: "#141413",
                 fontSize: 13,
-                fontWeight: 800,
-                letterSpacing: ".6px",
+                fontWeight: 700,
+                letterSpacing: "-0.02em",
                 lineHeight: "16px",
                 whiteSpace: "nowrap",
+                fontFamily: "var(--wc-font-mono, monospace)",
               }}>
-                WHISTLE<span style={{ color: "#C5F467" }}>CODE</span>
+                WhistleCode
               </span>
               <span style={{
-                color: "#5A6660",
+                color: "#8A8A82",
                 fontSize: 10,
                 fontWeight: 500,
                 letterSpacing: ".4px",
@@ -195,12 +196,12 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
               width: 26,
               height: 26,
               borderRadius: 6,
-              color: "#5A6660",
+              color: "#8A8A82",
               transition: "color .15s, background .15s",
               flexShrink: 0,
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.color = "#C5F467"; e.currentTarget.style.background = "#161D19"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = "#5A6660"; e.currentTarget.style.background = "transparent"; }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = "#141413"; e.currentTarget.style.background = "#F1F1ED"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = "#8A8A82"; e.currentTarget.style.background = "transparent"; }}
           >
             <PanelLeftClose size={16} strokeWidth={1.8} />
           </button>
@@ -221,30 +222,31 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
             justifyContent: "center",
             height: 28,
             borderRadius: 6,
-            border: "1px solid #232B27",
-            color: "#5A6660",
+            border: "1px solid #E4E4DC",
+            color: "#8A8A82",
             marginBottom: 12,
             transition: "all .15s",
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = "#C5F467"; e.currentTarget.style.borderColor = "#3A4A40"; e.currentTarget.style.background = "#161D19"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = "#5A6660"; e.currentTarget.style.borderColor = "#232B27"; e.currentTarget.style.background = "transparent"; }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = "#141413"; e.currentTarget.style.borderColor = "#141413"; e.currentTarget.style.background = "#F1F1ED"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = "#8A8A82"; e.currentTarget.style.borderColor = "#E4E4DC"; e.currentTarget.style.background = "transparent"; }}
         >
           <PanelLeftOpen size={15} strokeWidth={1.8} />
         </button>
       )}
 
       {/* ── NAVIGATION ── */}
-      <nav style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, overflowY: "auto", overflowX: "hidden" }}>
+      <nav style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1, overflowY: "auto", overflowX: "hidden" }}>
         {NAV_ITEMS.map((item) => {
           const isActive = activeId === item.id;
           const isHovered = hoveredId === item.id;
           const Icon = item.icon;
 
-          /* Color logic */
-          const iconColor = isActive ? "#C5F467" : item.id === "create" ? "#C5F467" : isHovered ? "#F4F6F2" : "#929C95";
-          const labelColor = isActive ? "#F4F6F2" : isHovered ? "#F4F6F2" : "#929C95";
-          const bg = isActive ? "#191F1C" : isHovered ? "#191F1C" : "transparent";
-          const borderCol = isActive ? "rgba(197,244,103,.35)" : isHovered ? "#303A34" : "transparent";
+          /* Warm Linen Color logic */
+          const iconColor = isActive ? "#141413" : isHovered ? "#141413" : "#5A5A54";
+          const labelColor = isActive ? "#141413" : isHovered ? "#141413" : "#5A5A54";
+          const bg = isActive ? "#FFFFFF" : isHovered ? "#F1F1ED" : "transparent";
+          const borderCol = isActive ? "#141413" : isHovered ? "#E4E4DC" : "transparent";
+          const shadow = isActive ? "0 1px 3px rgba(0, 0, 0, 0.05)" : "none";
 
           return (
             <button
@@ -268,8 +270,9 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
                 borderRadius: 8,
                 border: `1px solid ${borderCol}`,
                 background: bg,
+                boxShadow: shadow,
                 position: "relative",
-                transition: "background .12s, border-color .12s",
+                transition: "background .12s, border-color .12s, box-shadow .12s",
               }}
             >
               {/* Active left indicator */}
@@ -278,12 +281,11 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
                   style={{
                     position: "absolute",
                     left: 0,
-                    top: 7,
-                    bottom: 7,
+                    top: 8,
+                    bottom: 8,
                     width: 3,
                     borderRadius: "0 3px 3px 0",
-                    background: "#C5F467",
-                    boxShadow: "0 0 8px rgba(197,244,103,.5)",
+                    background: "#141413",
                   }}
                 />
               )}
@@ -306,7 +308,7 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
               {!collapsed && (
                 <span style={{
                   fontSize: 13,
-                  fontWeight: isActive ? 600 : 450,
+                  fontWeight: isActive ? 600 : 500,
                   color: labelColor,
                   transition: "color .12s",
                   whiteSpace: "nowrap",
@@ -319,7 +321,7 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
                 </span>
               )}
 
-              {/* Badge (only "Create") */}
+              {/* Badge */}
               {!collapsed && item.badge && (
                 <span style={{
                   fontSize: 9,
@@ -327,8 +329,9 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
                   letterSpacing: ".5px",
                   padding: "2px 5px",
                   borderRadius: 4,
-                  background: "rgba(197,244,103,.12)",
-                  color: "#C5F467",
+                  background: isActive ? "#F1F1ED" : "#ECECE6",
+                  color: "#141413",
+                  border: "1px solid #E4E4DC",
                   lineHeight: "12px",
                 }}>
                   {item.badge}
@@ -340,7 +343,7 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
       </nav>
 
       {/* ── FOOTER ── */}
-      <div style={{ marginTop: "auto", paddingTop: 14, borderTop: "1px solid #1C2420", display: "flex", flexDirection: "column", gap: 8, flexShrink: 0 }}>
+      <div style={{ marginTop: "auto", paddingTop: 14, borderTop: "1px solid #ECECE6", display: "flex", flexDirection: "column", gap: 8, flexShrink: 0 }}>
 
         {/* Return link */}
         {onReturnHome && !collapsed && (
@@ -357,15 +360,15 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
               width: "100%",
               padding: "7px 10px",
               borderRadius: 7,
-              background: "#191F1C",
-              border: "1px solid #303A34",
-              color: "#929C95",
+              background: "#FFFFFF",
+              border: "1px solid #E4E4DC",
+              color: "#5A5A54",
               fontSize: 12,
               fontWeight: 500,
               transition: "all .15s",
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.color = "#C5F467"; e.currentTarget.style.borderColor = "#C5F467"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = "#929C95"; e.currentTarget.style.borderColor = "#303A34"; }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = "#141413"; e.currentTarget.style.borderColor = "#141413"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = "#5A5A54"; e.currentTarget.style.borderColor = "#E4E4DC"; }}
           >
             <ChevronLeft size={13} strokeWidth={2} />
             <span>Landing Page</span>
@@ -380,20 +383,21 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
           padding: collapsed ? "7px 0" : "7px 9px",
           justifyContent: collapsed ? "center" : "flex-start",
           borderRadius: 8,
-          background: "#131916",
-          border: "1px solid #1E2622",
+          background: "#FFFFFF",
+          border: "1px solid #E4E4DC",
+          boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
         }}>
           {/* Avatar */}
           <div style={{
             width: 28,
             height: 28,
             borderRadius: "50%",
-            background: "linear-gradient(135deg, #1A2320 0%, #212D27 100%)",
-            border: "1px solid #2A3430",
+            background: "#F1F1ED",
+            border: "1px solid #E4E4DC",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            color: "#C5F467",
+            color: "#141413",
             fontSize: 11,
             fontWeight: 700,
             flexShrink: 0,
@@ -404,7 +408,7 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
           {!collapsed && (
             <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
               <span style={{
-                color: "#D0D6D2",
+                color: "#141413",
                 fontSize: 12,
                 fontWeight: 600,
                 overflow: "hidden",
@@ -415,7 +419,7 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
                 Whistle Operator
               </span>
               <span style={{
-                color: "#C5F467",
+                color: "#5A5A54",
                 fontSize: 10,
                 fontWeight: 500,
                 display: "flex",
@@ -423,7 +427,7 @@ export function Sidebar({ activeSection, onNavigate, onAskAIAction, onReturnHome
                 gap: 3,
                 lineHeight: "13px",
               }}>
-                ✦ Pro Plan
+                ✦ Enterprise Pro
               </span>
             </div>
           )}
