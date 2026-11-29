@@ -77,16 +77,16 @@ server.listen(PORT, '127.0.0.1', async () => {
     const { stdout: renderedDom } = await runCmd(domCmd);
     
     console.log('Validating Ask AI DOM...');
-    const hasHowCanIHelp = renderedDom.includes('How can I help?');
-    const hasEyebrow = renderedDom.includes('WHISTLECODE ASSISTANT');
-    const hasStarterCards = renderedDom.includes('ask-ai-starter-card');
-    const hasInputBar = renderedDom.includes('ask-ai-input-bar');
+    const hasHeroTitle = renderedDom.includes('What would you like to automate today?');
+    const hasHeroBadge = renderedDom.includes('WHISTLECODE AGENTIC STUDIO');
+    const hasInspirationChips = renderedDom.includes('ask-ai-inspiration-chip');
+    const hasInputBar = renderedDom.includes('ask-ai-form');
 
     console.log('Checks:');
-    console.log(`- "How can I help?" rendered: ${hasHowCanIHelp}`);
-    console.log(`- "WHISTLECODE ASSISTANT" rendered: ${hasEyebrow}`);
-    console.log(`- Starter prompt cards rendered: ${hasStarterCards}`);
-    console.log(`- Ask AI input bar rendered: ${hasInputBar}`);
+    console.log(`- "What would you like to automate today?" rendered: ${hasHeroTitle}`);
+    console.log(`- "WHISTLECODE AGENTIC STUDIO" rendered: ${hasHeroBadge}`);
+    console.log(`- Inspiration prompt chips rendered: ${hasInspirationChips}`);
+    console.log(`- Ask AI composer bar rendered: ${hasInputBar}`);
 
     server.close();
     process.exit(0);

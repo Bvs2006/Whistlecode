@@ -1214,23 +1214,15 @@ export const AskAIView: React.FC<Props> = ({
         </div>}
         {artifacts.length > 0 && !previewOpen && <button type="button" className="ask-ai-open-workspace-inline" onClick={() => setPreviewOpen(true)}>Open generated workspace →</button>}
         {messages.length === 0 && (
-          <section className="ask-ai-welcome">
-            <div className="ask-ai-welcome-mark">
-              <WhistleLogo size={30} variant="color" />
+          <section className="ask-ai-hero-clean">
+            <div className="ask-ai-hero-mark">
+              <WhistleLogo size={36} variant="color" />
             </div>
-            <span className="ask-ai-eyebrow">WHISTLECODE ASSISTANT</span>
-            <h3>How can I help?</h3>
-            <p>Ask a question or describe a task. I can help shape a workflow, then show you the plan for review before anything runs.</p>
-            <div className="ask-ai-starter-grid">
-              {quickPrompts.map((prompt, index) => (
-                <button key={prompt} type="button" className="ask-ai-starter-card" onClick={() => void handleSend(prompt)} disabled={phase !== "idle"}>
-                  <span className="starter-index">0{index + 1}</span>
-                  <span className="starter-prompt-text">{prompt}</span>
-                  <span className="starter-arrow" aria-hidden="true">↗</span>
-                </button>
-              ))}
-            </div>
-            <div className="ask-ai-welcome-note"><span /> You review the plan and approve the website scope before execution.</div>
+            <span className="ask-ai-hero-badge">WHISTLECODE AGENTIC STUDIO</span>
+            <h2 className="ask-ai-hero-title">What would you like to automate today?</h2>
+            <p className="ask-ai-hero-subtitle">
+              Describe a workflow or task. WhistleCode routes steps to verified connectors, generates deterministic plans, and enforces human sign-off.
+            </p>
           </section>
         )}
         {messages.map((msg) => (
@@ -2374,23 +2366,27 @@ export const AskAIView: React.FC<Props> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* QUICK SUGGESTION CHIPS (Step 5: shown only on empty state) */}
+      {/* INSPIRATION STARTER CHIPS (Clean 2x2 Grid above composer) */}
       {messages.length === 0 && (
-        <div className="quick-suggestions-bar empty-state-suggestions" role="region" aria-label="Suggested starter prompts">
-          <span className="sugg-label">Try:</span>
-          <div className="sugg-scroll">
-            {quickPrompts.map((p, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className="btn-suggestion-chip"
-                onClick={() => handleSend(p)}
-                disabled={phase !== "idle"}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
+        <div className="ask-ai-inspiration-row" role="region" aria-label="Suggested automations">
+          {[
+            { icon: "⚡", label: "Triage support tickets in Zendesk and draft Slack updates" },
+            { icon: "📊", label: "Prepare a weekly spreadsheet report and email summary" },
+            { icon: "🔍", label: "Find a record in a portal and prepare its input form" },
+            { icon: "🛡️", label: "How do human approval checkpoints and safety gates work?" },
+          ].map((item, idx) => (
+            <button
+              key={idx}
+              type="button"
+              className="ask-ai-inspiration-chip"
+              onClick={() => handleSend(item.label)}
+              disabled={phase !== "idle"}
+            >
+              <span className="inspiration-icon" aria-hidden="true">{item.icon}</span>
+              <span className="inspiration-text">{item.label}</span>
+              <span className="inspiration-arrow" aria-hidden="true">↗</span>
+            </button>
+          ))}
         </div>
       )}
 
